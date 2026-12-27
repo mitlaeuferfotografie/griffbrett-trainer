@@ -279,6 +279,11 @@ export function PatternRun({ settings, update, progress, setProgress, strings, n
               )}
               {beat != null && <BeatDots beat={beat} />}
             </Card>
+            {sequence && beat == null && (
+              <button onClick={listen} className="w-full mt-3 py-3 rounded-2xl bg-slate-900 border-2 border-slate-800 font-bold flex items-center justify-center gap-2">
+                <Volume2 className="w-5 h-5 text-indigo-400" /> {demo != null ? 'Stopp' : 'Anhören'}
+              </button>
+            )}
             {footer?.(!!result)}
             </>
           }
@@ -288,11 +293,6 @@ export function PatternRun({ settings, update, progress, setProgress, strings, n
                 {board}
                 {sequence && <Tab strings={strings} names={names} seq={seq} per={sub} current={demo ?? (result ? null : index)} />}
               </Card>
-              {sequence && beat == null && (
-                <button onClick={listen} className="w-full mt-3 py-3 rounded-2xl bg-slate-900 border-2 border-slate-800 font-bold flex items-center justify-center gap-2">
-                  <Volume2 className="w-5 h-5 text-indigo-400" /> {demo != null ? 'Stopp' : 'Anhören'}
-                </button>
-              )}
               {!result && (
                 <SequenceListener
                   settings={settings}

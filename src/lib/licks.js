@@ -243,6 +243,12 @@ export function lickQueue(picks, mixed = false, rnd = Math.random) {
   return ids;
 }
 
+/** Länge zum Anhören in Tönen: aufgefüllt auf gerade Schläge, damit die Schleife im Takt bleibt. */
+export function loopSlots(count, per) {
+  const two = per * 2;
+  return Math.ceil(count / two) * two;
+}
+
 export const lickKey = (id) => `lick:${id}`;
 
 /** Höchstes sauber gespieltes Tempo im Notenwert des Licks. */

@@ -2,13 +2,14 @@
 // mit Metronom, Tab und Anhören). Gemerkt wird das höchste saubere Tempo je Lick, unabhängig von der Tonart.
 // Oder mehrere Licks ankreuzen und nacheinander üben (LickQueue).
 import React, { useEffect, useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, ListChecks, Play, Trophy } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, ListChecks, Minus, Play, Plus, Repeat, Square, Trophy, Volume2 } from 'lucide-react';
 import { pcName } from '../lib/notes.js';
 import { getTuning } from '../lib/tunings.js';
 import { getScale, keyName } from '../lib/scales.js';
-import { SUBDIVISIONS } from '../lib/metronome.js';
-import { LICKS, LICK_GROUPS, LEVELS, getLick, buildLick, lickRange, lickRoots, lickKey, lickBest, lickLabel, lickQueue } from '../lib/licks.js';
+import { SUBDIVISIONS, clampBpm, stepMs } from '../lib/metronome.js';
+import { LICKS, LICK_GROUPS, LEVELS, getLick, buildLick, lickRange, lickRoots, lickKey, lickBest, lickLabel, lickQueue, loopSlots } from '../lib/licks.js';
 import { startMic, stopMic } from '../audio/mic.js';
+import { playAlone, stopPlayback } from '../audio/player.js';
 import { Card, Header, KeepMic, Segmented, SelectField, Split, namesOf } from '../ui/common.jsx';
 import { Fretboard } from '../ui/board.jsx';
 import { Tab } from '../ui/tab.jsx';
@@ -52,17 +53,60 @@ export function LicksView({ settings, update, progress, setProgress, onBack }) {
   if (!lick) return <LickList settings={settings} update={update} progress={progress} onOpen={go} onStart={startQueue} picking={picking} setPicking={setPicking} onBack={onBack} />;
   if (run) return <LickRun lick={lick} {...data} heading="Lick üben" onBack={() => setRun(false)} />;
 
-  const { strings, names, scale, roots, built, title } = prepare(lick, settings);
-  const best = lickBest(progress, lick);
   const start = () => {
+    stopPlayback(); // gibt die Tonausgabe fürs Mikrofon frei
     if (settings.micExplained) startMic();
     setRun(true);
     window.scrollTo(0, 0);
   };
+  return <LickDetail key={lick.id} lick={lick} {...data} onStart={start} onBack={() => go(null)} />;
+}
+
+/** Lick ansehen, anhören (ohne Mikrofon) und Tonart wählen. */
+function LickDetail({ lick, settings, update, progress, onStart, onBack }) {
+  const { strings, names, scale, roots, built, title } = prepare(lick, settings);
+  const best = lickBest(progress, lick);
+  const [bpm, setBpm] = useState(best ?? START_BPM);
+  const [playing, setPlaying] = useState(false);
+  const [at, setAt] = useState(null); // klingender Ton
+  const loop = settings.lickLoop;
+
+  const stop = () => {
+    stopPlayback();
+    setPlaying(false);
+    setAt(null);
+  };
+  const play = (tempo = bpm, inLoop = loop) => {
+    const midis = built.seq.map((n) => n.midi);
+    const ok = playAlone(midis, {
+      noteSec: stepMs(tempo, lick.per) / 1000,
+      a4: settings.a4,
+      slots: loopSlots(midis.length, lick.per),
+      loop: inLoop,
+      onNote: setAt,
+      onEnd: stop,
+    });
+    setPlaying(ok);
+  };
+  const step = (d) => {
+    const next = clampBpm(bpm + d, lick.per);
+    setBpm(next);
+    if (playing) play(next);
+  };
+  useEffect(() => {
+    const onHide = () => document.visibilityState === 'hidden' && stop();
+    document.addEventListener('visibilitychange', onHide);
+    return () => {
+      document.removeEventListener('visibilitychange', onHide);
+      stopPlayback();
+    };
+  }, []);
+  const sounding = playing && at != null ? built.seq[at] : null;
+  const square = 'w-12 h-12 flex-shrink-0 rounded-2xl bg-slate-950 border-2 border-slate-800 flex items-center justify-center disabled:opacity-40';
 
   return (
     <div>
-      <Header title={lick.title} onBack={() => go(null)} />
+      <Header title={lick.title} onBack={onBack} />
       <p className="text-slate-400 text-sm -mt-3 mb-3">
         {title} · {LEVELS[lick.level]}
       </p>
@@ -78,14 +122,47 @@ export function LicksView({ settings, update, progress, setProgress, onBack }) {
               size="md"
               cell={(s, f) => {
                 const n = built.notes.find((t) => t.string === s && t.fret === f);
-                return n && { className: n.semis === 0 ? 'bg-amber-400 text-amber-950' : 'bg-indigo-500 text-white', label: lickLabel(lick, scale, n.semis) };
+                if (!n) return null;
+                const label = lickLabel(lick, scale, n.semis);
+                if (sounding && sounding.string === s && sounding.fret === f) return { className: 'bg-emerald-400 text-emerald-950', label, sounding: true };
+                return { className: n.semis === 0 ? 'bg-amber-400 text-amber-950' : 'bg-indigo-500 text-white', label };
               }}
             />
-            <Tab strings={strings} names={names} seq={built.seq} per={lick.per} />
+            <Tab strings={strings} names={names} seq={built.seq} per={lick.per} current={playing ? at : null} />
           </Card>
         }
         right={
           <>
+            <Card className="p-3 mb-3">
+              <div className="flex gap-2">
+                <button
+                  onClick={() => (playing ? stop() : play())}
+                  className="flex-1 h-12 rounded-2xl bg-slate-800 border-2 border-slate-700 font-black flex items-center justify-center gap-2"
+                >
+                  {playing ? <Square className="w-5 h-5 text-indigo-400" fill="currentColor" /> : <Volume2 className="w-5 h-5 text-indigo-400" />}
+                  {playing ? 'Stopp' : 'Anhören'}
+                </button>
+                <button
+                  onClick={() => {
+                    update({ lickLoop: !loop });
+                    if (playing) play(bpm, !loop);
+                  }}
+                  aria-pressed={loop}
+                  className={`h-12 px-3 rounded-2xl border-2 font-bold text-sm flex items-center gap-2 ${loop ? 'bg-indigo-600 border-indigo-400 text-white' : 'bg-slate-950 border-slate-800 text-slate-300'}`}
+                >
+                  <Repeat className="w-5 h-5" /> Schleife
+                </button>
+              </div>
+              <div className="flex items-center justify-between gap-2 mt-2">
+                <button className={square} onClick={() => step(-5)} disabled={clampBpm(bpm - 5, lick.per) === bpm} aria-label="5 BPM langsamer">
+                  <Minus className="w-5 h-5" />
+                </button>
+                <span className="text-xl font-black tabular">{bpm} BPM</span>
+                <button className={square} onClick={() => step(5)} disabled={clampBpm(bpm + 5, lick.per) === bpm} aria-label="5 BPM schneller">
+                  <Plus className="w-5 h-5" />
+                </button>
+              </div>
+            </Card>
             <p className="text-slate-300 mb-3">{lick.tip}</p>
             {lick.low ? (
               <p className="text-sm text-slate-400 mb-3">Liegt auf der tiefsten Saite deiner Stimmung und klingt in Drop-Stimmungen entsprechend tiefer.</p>
@@ -94,7 +171,10 @@ export function LicksView({ settings, update, progress, setProgress, onBack }) {
                 label="Grundton"
                 className="mb-3"
                 value={built.rootPc}
-                onChange={(v) => update({ lickRoots: { ...settings.lickRoots, [lick.id]: Number(v) } })}
+                onChange={(v) => {
+                  stop();
+                  update({ lickRoots: { ...settings.lickRoots, [lick.id]: Number(v) } });
+                }}
               >
                 {roots.map((p) => (
                   <option key={p} value={p}>
@@ -104,7 +184,7 @@ export function LicksView({ settings, update, progress, setProgress, onBack }) {
               </SelectField>
             )}
             <button
-              onClick={start}
+              onClick={onStart}
               className="w-full py-5 rounded-3xl bg-indigo-600 border-2 border-indigo-400 text-white font-black text-2xl flex items-center justify-center gap-3 active:scale-95 transition-transform"
             >
               <Play className="w-7 h-7" fill="currentColor" /> Üben

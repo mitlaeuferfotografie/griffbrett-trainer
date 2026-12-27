@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LICKS, LICK_FRET_MAX, buildLick, lickRoots, lickRange, getLick, lickLabel, lickQueue } from '../src/lib/licks.js';
+import { LICKS, LICK_FRET_MAX, buildLick, lickRoots, lickRange, getLick, lickLabel, lickQueue, loopSlots } from '../src/lib/licks.js';
 import { TUNINGS, getTuning } from '../src/lib/tunings.js';
 import { getScale } from '../src/lib/scales.js';
 import { createFollower } from '../src/audio/follow.js';
@@ -47,6 +47,10 @@ test('Akkordfarben über 3 Saiten: Töne und Stufennamen', () => {
     const semis = [...new Set(buildLick(l, STD).seq.map((n) => n.semis))].sort((a, b) => a - b);
     assert.equal(semis.map((s) => lickLabel(l, getScale(l.scaleId), s)).join(' '), labels, id);
   }
+});
+
+test('Schleife beim Anhören: ganze Schläge, gerade Anzahl', () => {
+  assert.deepEqual([[13, 4], [16, 4], [24, 4], [19, 3], [33, 4]].map(([n, per]) => loopSlots(n, per)), [16, 16, 24, 24, 40]);
 });
 
 test('Auswahl üben: Listenreihenfolge oder gemischt, jedes Lick einmal', () => {

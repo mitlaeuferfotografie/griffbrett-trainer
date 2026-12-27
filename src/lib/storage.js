@@ -32,6 +32,7 @@ export const DEFAULT_SETTINGS = {
   metroSound: true, // Klick hörbar (sonst nur Anzeige)
   lickGroup: 'sweep', // Licks: zuletzt gewählte Gruppe
   lickRoots: {}, // Licks: gewählter Grundton je Lick (Tonklasse)
+  lickLoop: false, // Licks anhören: in Schleife
   lickPicks: [], // Licks: angekreuzte Licks für „Auswahl üben“
   lickMixed: false, // Auswahl in zufälliger Reihenfolge
   improvRoot: 'auto', // Improvisieren: 'auto' oder Tonklasse
