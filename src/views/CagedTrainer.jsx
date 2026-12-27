@@ -2,7 +2,7 @@
 // Lernlogik wie bei den Intervallen (eigener Lernstand progress.caged, Gruppen werden freigeschaltet).
 // Zeit = bis zum ersten richtigen Ton; richtig, wenn höchstens CAGED_MAX_MISSES Fehltöne und keine Hilfe.
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { Pause, Play, Square, Check, X, Eye, Unlock, SkipForward } from 'lucide-react';
+import { Pause, Play, Square, Check, X, Eye, Unlock, SkipForward, Hand } from 'lucide-react';
 import { noteName, pcName } from '../lib/notes.js';
 import { getTuning } from '../lib/tunings.js';
 import { getScale, keyName, degreeLabel, degreeRole } from '../lib/scales.js';
@@ -19,6 +19,7 @@ import { gentleDay } from '../lib/comeback.js';
 import { startMic } from '../audio/mic.js';
 import { useMicStatus } from '../ui/hooks.js';
 import { Card, Header, MicGate, Split, Segmented, Collapsible, namesOf } from '../ui/common.jsx';
+import { CagedHeadRound } from './CagedHead.jsx';
 import { Fretboard, MicAnswer, ProgressBar, Legend, STATUS_STYLE, STATUS_LABEL, fmtTime, improvedProps, improvedMap } from '../ui/board.jsx';
 
 const FEEDBACK_OK_MS = 1800;
@@ -127,6 +128,19 @@ export function CagedTrainerView({ settings, update, progress, setProgress, onBa
     );
   }
 
+  if (phase === 'head') {
+    return (
+      <CagedHeadRound
+        key={runKey}
+        settings={settings}
+        progress={progress}
+        setProgress={setProgress}
+        onAgain={() => setRunKey((k) => k + 1)}
+        onHome={() => setPhase('home')}
+      />
+    );
+  }
+
   if (phase === 'run') {
     return <CagedSession key={runKey} settings={settings} update={update} progress={progress} setProgress={setProgress} chosen={chosen} onAgain={begin} onHome={() => setPhase('home')} />;
   }
@@ -166,6 +180,20 @@ export function CagedTrainerView({ settings, update, progress, setProgress, onBa
         className="w-full py-5 mb-4 rounded-3xl bg-indigo-600 border-2 border-indigo-400 text-white font-black text-2xl flex items-center justify-center gap-3 active:scale-95 transition-transform"
       >
         <Play className="w-7 h-7" fill="currentColor" /> Start · {settings.sessionMinutes} Min
+      </button>
+      <button
+        onClick={() => {
+          setRunKey((k) => k + 1);
+          setPhase('head');
+          window.scrollTo(0, 0);
+        }}
+        className="w-full px-5 py-4 mb-4 rounded-3xl bg-slate-900 border-2 border-slate-800 text-left flex items-center gap-4 active:scale-[0.98] transition-transform"
+      >
+        <Hand className="w-6 h-6 text-indigo-400 flex-shrink-0" />
+        <span>
+          <span className="block font-black">Aus dem Kopf</span>
+          <span className="block text-sm text-slate-400">Ohne Gitarre: Formen auf dem leeren Griffbrett antippen</span>
+        </span>
       </button>
       {onPath && (
         <Collapsible title="Alle Stufen" summary={`${cp.path.done.length} von ${CAGED_PATH.length} geschafft`}>

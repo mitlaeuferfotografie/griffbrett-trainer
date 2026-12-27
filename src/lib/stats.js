@@ -16,7 +16,7 @@ export const DEFAULT_PROGRESS = {
   totals: { sessions: 0, answers: 0, correct: 0, sec: 0 },
   bests: { run: 0, sitzt: 0, rtByString: {}, challenge: {}, arcade: {}, patterns: {}, patternTempo: {} },
   intervals: { units: {}, unlocked: {}, names: {} }, // Ausbaustufe 2: Formen-Lernstand, freie Gruppen je Stimmung
-  caged: { units: {}, unlocked: 1, path: newPath() }, // CAGED-Übung: Form × Grundton, freie Gruppen, Stand auf dem Weg
+  caged: { units: {}, unlocked: 1, path: newPath(), head: {} }, // CAGED-Übung: Form × Grundton, freie Gruppen, Stand auf dem Weg
   comeback: null, // { day } – Tag des letzten Wiedereinstiegs
   triads: { units: {}, unlocked: 1 }, // Triaden: Form (Tongeschlecht × Saitengruppe × Umkehrung), freie Gruppen
   hearing: { units: {}, unlocked: 1, phrase: { len: 3, streak: 0, best: 0 } }, // Nachspielen: Abstände, freie Gruppen, Phrasenlänge
@@ -33,7 +33,7 @@ export function normalizeProgress(p) {
     ...(p || {}),
     totals: { ...d.totals, ...(p?.totals || {}) },
     intervals: { units: { ...(p?.intervals?.units || {}) }, unlocked: { ...(p?.intervals?.unlocked || {}) }, names: { ...(p?.intervals?.names || {}) } },
-    caged: { units: { ...(p?.caged?.units || {}) }, unlocked: p?.caged?.unlocked || 1, path: { ...newPath(), ...(p?.caged?.path || {}) } },
+    caged: { units: { ...(p?.caged?.units || {}) }, unlocked: p?.caged?.unlocked || 1, path: { ...newPath(), ...(p?.caged?.path || {}) }, head: { ...(p?.caged?.head || {}) } },
     triads: { units: { ...(p?.triads?.units || {}) }, unlocked: p?.triads?.unlocked || 1 },
     hearing: { units: { ...(p?.hearing?.units || {}) }, unlocked: p?.hearing?.unlocked || 1, phrase: { ...d.hearing.phrase, ...(p?.hearing?.phrase || {}) } },
     bests: { ...d.bests, ...(p?.bests || {}), rtByString: { ...(p?.bests?.rtByString || {}) }, challenge: { ...(p?.bests?.challenge || {}) }, arcade: { ...(p?.bests?.arcade || {}) }, patterns: { ...(p?.bests?.patterns || {}) }, patternTempo: { ...(p?.bests?.patternTempo || {}) } },
