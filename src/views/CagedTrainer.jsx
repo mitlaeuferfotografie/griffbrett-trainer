@@ -12,13 +12,19 @@ import { addPractice, improvements, sessionSummary, fmtSec } from '../lib/stats.
 import {
   CAGED_GROUPS, CAGED_MAX_MISSES, CAGED_FAST_SEC, CAGED_SLOW_SEC, cagedBase, cagedUnits, computeCagedUnlocked, cagedUnlockProgress, makeCagedTask, parseCagedKey,
 } from '../lib/caged.js';
+import {
+  CAGED_PATH, pathSteps, pathTask, advancePath, jumpTo, pathUnlocks, pathReviews, introducedCaged,
+} from '../lib/cagedpath.js';
+import { gentleDay } from '../lib/comeback.js';
 import { startMic } from '../audio/mic.js';
 import { useMicStatus } from '../ui/hooks.js';
-import { Card, Header, MicGate, Split, namesOf } from '../ui/common.jsx';
+import { Card, Header, MicGate, Split, Segmented, Collapsible, namesOf } from '../ui/common.jsx';
 import { Fretboard, MicAnswer, ProgressBar, Legend, STATUS_STYLE, STATUS_LABEL, fmtTime, improvedProps, improvedMap } from '../ui/board.jsx';
 
 const FEEDBACK_OK_MS = 1800;
 const FEEDBACK_WRONG_MS = 3500;
+const FEEDBACK_STAGE_MS = 4000;
+const REVIEW_EVERY = 3; // auf dem Weg: jede dritte Aufgabe eine fällige Wiederholung
 const OVERTIME_MS = 20000;
 const GUARD_NEXT_MS = 60;
 const ROLE_STYLE = {
@@ -29,6 +35,31 @@ const ROLE_STYLE = {
 
 const qualityLabel = (q) => (q === 'minor' ? 'Moll' : 'Dur');
 const taskTitle = (t, naming, prefer) => keyName(t.rootPc, getScale(t.quality), naming, prefer);
+
+const stageTitle = (s) => `${qualityLabel(s.quality)} · ${s.label}`;
+const SHOW_TEXT = {
+  all: 'Die Form ist ganz zu sehen.',
+  roots: 'Nur die Grundtöne sind zu sehen.',
+  none: 'Stell dir die Form vor, dann spiel.',
+};
+
+/** Stand auf dem Weg: aktuelle Stufe und Schritt */
+function PathStatus({ path }) {
+  const stage = CAGED_PATH[path.at];
+  if (!stage) return <p className="font-bold">Weg abgeschlossen. Start wiederholt gemischt alle Formen.</p>;
+  const steps = pathSteps(stage).length;
+  return (
+    <div>
+      <div className="flex justify-between items-baseline gap-3 mb-2">
+        <span className="font-black text-xl">{stageTitle(stage)}</span>
+        <span className="text-sm text-slate-400 tabular flex-shrink-0">
+          Stufe {path.at + 1} von {CAGED_PATH.length}
+        </span>
+      </div>
+      <ProgressBar value={path.step / steps} />
+    </div>
+  );
+}
 
 /** Übersicht: Zeilen = Formen der freien Gruppen, Spalten = Grundtöne */
 function CagedMap({ units, unlocked, names, highlight }) {
@@ -69,6 +100,15 @@ export function CagedTrainerView({ settings, update, progress, setProgress, onBa
   const next = cagedUnlockProgress(cp.units, unlocked);
   const [phase, setPhase] = useState('home');
   const [runKey, setRunKey] = useState(0);
+  const [chosen, setChosen] = useState(false); // Stufe selbst gewählt: gilt auch am Tag des Wiedereinstiegs
+  const onPath = settings.cagedMode === 'path';
+  const gentle = gentleDay(progress, Date.now());
+
+  const choose = (at) => {
+    setProgress((p) => ({ ...p, caged: { ...p.caged, path: jumpTo(p.caged.path, at) } }));
+    setChosen(true);
+    window.scrollTo(0, 0);
+  };
 
   const begin = () => {
     if (settings.micExplained) startMic();
@@ -88,18 +128,30 @@ export function CagedTrainerView({ settings, update, progress, setProgress, onBa
   }
 
   if (phase === 'run') {
-    return <CagedSession key={runKey} settings={settings} update={update} progress={progress} setProgress={setProgress} onAgain={begin} onHome={() => setPhase('home')} />;
+    return <CagedSession key={runKey} settings={settings} update={update} progress={progress} setProgress={setProgress} chosen={chosen} onAgain={begin} onHome={() => setPhase('home')} />;
   }
 
   return (
     <div>
       <Header title="CAGED" onBack={onBack} />
+      <div className="mb-4">
+        <Segmented options={[{ value: 'path', label: 'Weg' }, { value: 'free', label: 'Frei üben' }]} value={settings.cagedMode} onChange={(v) => update({ cagedMode: v })} />
+      </div>
+      {onPath && (
+        <Card className="mb-4">
+          <PathStatus path={cp.path} />
+          <p className="text-slate-300 text-sm mt-3">
+            Eine Form nach der anderen, mit drei Grundtönen. Erst siehst du die ganze Form, dann nur die Grundtöne, dann nichts mehr. Danach verbindest du sie mit der Nachbarform.
+          </p>
+          {gentle && <p className="text-slate-400 text-sm mt-2">Heute nur Bekanntes. Neue Stufen beginnen morgen, außer du wählst selbst eine.</p>}
+        </Card>
+      )}
       <Card className="mb-4">
-        <p className="text-slate-300 text-sm">
+        <p className={`text-slate-300 text-sm ${onPath ? 'hidden' : ''}`}>
           Gefragt ist ein Akkord in einer Form, z. B. „D-Dur · A-Form“. Finde die Lage und spiel das Arpeggio der Form aufwärts, vom tiefsten Akkordton der Form an. Die Zeit bis zum ersten richtigen Ton zählt – das Finden der Lage ist die eigentliche Übung.
         </p>
-        <p className="text-xs text-slate-400 mt-2">Formen ansehen: Reiter Tonarten → CAGED.</p>
-        <button onClick={() => update({ cagedFromRoot: !settings.cagedFromRoot })} className="w-full flex items-center justify-between pt-4">
+        <p className={`text-xs text-slate-400 mt-2 ${onPath ? 'hidden' : ''}`}>Formen ansehen: Reiter Tonarten → CAGED.</p>
+        <button onClick={() => update({ cagedFromRoot: !settings.cagedFromRoot })} className={`w-full flex items-center justify-between ${onPath ? '' : 'pt-4'}`}>
           <span className="text-left">
             <span className="font-bold block">Vom Grundton aus</span>
             <span className="text-xs text-slate-400">Ab dem Grundton hoch, runter bis zum tiefsten Ton der Form, zurück zum Grundton. Aus: aufwärts ab dem tiefsten Ton der Form.</span>
@@ -115,7 +167,26 @@ export function CagedTrainerView({ settings, update, progress, setProgress, onBa
       >
         <Play className="w-7 h-7" fill="currentColor" /> Start · {settings.sessionMinutes} Min
       </button>
-      <Card className="mb-4">
+      {onPath && (
+        <Collapsible title="Alle Stufen" summary={`${cp.path.done.length} von ${CAGED_PATH.length} geschafft`}>
+          <p className="text-sm text-slate-400 mb-3">Antippen, um eine Stufe zu wiederholen oder vorzuspringen. Geschafftes bleibt geschafft.</p>
+          <div className="space-y-1.5">
+            {CAGED_PATH.map((s, i) => (
+              <button
+                key={s.id}
+                onClick={() => choose(i)}
+                aria-current={i === cp.path.at ? 'step' : undefined}
+                className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl border-2 text-left font-bold ${i === cp.path.at ? 'border-indigo-400 bg-slate-950' : 'border-slate-800 bg-slate-950 text-slate-300'}`}
+              >
+                <span className="w-6 text-sm text-slate-400 tabular">{i + 1}</span>
+                <span className="flex-1">{stageTitle(s)}</span>
+                {cp.path.done.includes(s.id) && <Check className="w-5 h-5 text-emerald-400" strokeWidth={3} aria-label="geschafft" />}
+              </button>
+            ))}
+          </div>
+        </Collapsible>
+      )}
+      <Card className={`mb-4 ${onPath ? 'hidden' : ''}`}>
         {next ? (
           <div className="mb-4">
             <div className="flex justify-between text-sm mb-1.5">
@@ -139,13 +210,15 @@ export function CagedTrainerView({ settings, update, progress, setProgress, onBa
 }
 
 /** block: Teil der Tagesrunde (Dauer, onDone statt eigener Zusammenfassung) */
-export function CagedSession({ settings, update, progress, setProgress, onAgain, onHome, block = null }) {
+export function CagedSession({ settings, update, progress, setProgress, onAgain, onHome, chosen = false, block = null }) {
   const tuning = getTuning(settings.tuningId, settings.stringCount);
   const strings = tuning.strings;
   const names = namesOf(settings);
   const naming = settings.naming;
   const prefer = settings.accidentals === 'sharp' ? 'sharp' : 'flat';
-  const units = useMemo(() => cagedUnits(computeCagedUnlocked(progress.caged.units, progress.caged.unlocked)), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const onPath = settings.cagedMode === 'path' && !block?.comeback;
+  // Wiedereinstieg: alles schon Geübte, auch vom Weg; sonst die freien Gruppen
+  const units = useMemo(() => (block?.comeback ? introducedCaged(progress.caged.units) : cagedUnits(computeCagedUnlocked(progress.caged.units, progress.caged.unlocked))), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const mic = useMicStatus();
   const [phase, setPhase] = useState('run');
@@ -168,7 +241,9 @@ export function CagedSession({ settings, update, progress, setProgress, onAgain,
   progressRef.current = progress;
   const elapsedRef = useRef(0);
   elapsedRef.current = elapsed;
-  const sessionRef = useRef(createSession());
+  const sessionRef = useRef(createSession({ comeback: !!block?.comeback, noNew: gentleDay(progress, Date.now()) }));
+  const pathCount = useRef(0);
+  const stagesRef = useRef([]);
   const resultsRef = useRef([]);
   const beforeRef = useRef(progress.caged.units);
   const timerRef = useRef(null);
@@ -206,13 +281,14 @@ export function CagedSession({ settings, update, progress, setProgress, onAgain,
     let p = addPractice(progressRef.current, now, { sec: Math.round(elapsedRef.current / 1000) });
     if (results.length && (!blockRef.current || blockRef.current.first)) p = { ...p, totals: { ...p.totals, sessions: p.totals.sessions + 1 } };
     const prev = p.caged.unlocked || 1;
-    const nowUnlocked = computeCagedUnlocked(p.caged.units, prev);
+    const nowUnlocked = gentleDay(p, now) ? prev : Math.max(computeCagedUnlocked(p.caged.units, prev), pathUnlocks(p.caged.path));
     p = { ...p, caged: { ...p.caged, unlocked: nowUnlocked } };
     setProgress(() => p);
     const result = {
       ...sessionSummary(results),
       improved: improvements(beforeRef.current, p.caged.units),
       unlocked: CAGED_GROUPS.slice(prev, nowUnlocked).map((g) => g.label),
+      milestones: stagesRef.current.map((s) => `CAGED-Weg, ${stageTitle(s)}`),
     };
     if (blockRef.current) {
       blockRef.current.onDone(result, { quit: quitRef.current });
@@ -228,7 +304,21 @@ export function CagedSession({ settings, update, progress, setProgress, onAgain,
       finish();
       return;
     }
-    const t = pickTask({ strings, positions: units, units: progressRef.current.caged.units, session: sessionRef.current, now: Date.now(), make: (st, u, kind) => makeCagedTask(st, u, kind, { fromRoot: settings.cagedFromRoot }) });
+    const now = Date.now();
+    const cp = progressRef.current.caged;
+    const opts = { fromRoot: settings.cagedFromRoot };
+    const pick = (positions) => pickTask({ strings, positions, units: cp.units, session: sessionRef.current, now, make: (st, u, kind) => makeCagedTask(st, u, kind, opts) });
+    let t = null;
+    if (onPath) {
+      const known = introducedCaged(cp.units);
+      const reviews = pathReviews(cp, now);
+      // Am Tag des Wiedereinstiegs keine neue Stufe beginnen, sondern Bekanntes wiederholen
+      const hold = gentleDay(progressRef.current, now) && cp.path.step === 0 && !chosen && known.length > 0;
+      pathCount.current += 1;
+      if (hold) t = pick(known);
+      else if (reviews.length && pathCount.current % REVIEW_EVERY === 0) t = pick(reviews);
+      else t = pathTask(strings, cp.path, opts) || pick(cagedUnits(CAGED_GROUPS.length));
+    } else t = pick(units);
     if (!t) {
       finish();
       return;
@@ -241,7 +331,7 @@ export function CagedSession({ settings, update, progress, setProgress, onAgain,
     setFeedback(null);
     firstAt.current = null;
     rearm(performance.now());
-  }, [strings, units, durationMs, finish, settings.cagedFromRoot]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [strings, units, durationMs, finish, settings.cagedFromRoot, onPath, chosen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     nextTask();
@@ -263,14 +353,20 @@ export function CagedSession({ settings, update, progress, setProgress, onAgain,
     const now = Date.now();
     const correct = ok && !gaveUp;
     const rt = firstAt.current == null || gaveUp ? null : (firstAt.current - armId.shownAt) / 1000;
+    // Auf dem Weg zählt nur Auswendiges im Lernstand (ohne sichtbare Hilfe, einzelne Form)
+    const isPath = task.kind === 'path';
+    const counts = !isPath || (task.key && task.show === 'none');
+    const stageDone = isPath ? advancePath(progressRef.current.caged.path, correct).stageDone : null;
+    if (stageDone) stagesRef.current.push(stageDone);
     setProgress((p) => {
-      const u = { ...p.caged.units, [task.key]: applyAnswer(p.caged.units[task.key], { correct, rt, mode: 'mic', now, fastSec: CAGED_FAST_SEC, slowSec: CAGED_SLOW_SEC }) };
-      return addPractice({ ...p, caged: { ...p.caged, units: u } }, now, { answers: 1, correct: correct ? 1 : 0 });
+      const path = isPath ? advancePath(p.caged.path, correct).path : p.caged.path;
+      const u = !counts ? p.caged.units : { ...p.caged.units, [task.key]: applyAnswer(p.caged.units[task.key], { correct, rt, mode: 'mic', now, fastSec: CAGED_FAST_SEC, slowSec: CAGED_SLOW_SEC, gentle: gentleDay(p, now) }) };
+      return addPractice({ ...p, caged: { ...p.caged, units: u, path } }, now, { answers: 1, correct: correct ? 1 : 0 });
     });
-    sessionRef.current = advanceSession(sessionRef.current, task, correct);
-    resultsRef.current.push({ key: task.key, correct, rt, mode: 'mic' });
-    setFeedback({ correct, rt, gaveUp });
-    timerRef.current = setTimeout(nextTask, correct ? FEEDBACK_OK_MS : FEEDBACK_WRONG_MS);
+    if (!isPath) sessionRef.current = advanceSession(sessionRef.current, task, correct);
+    resultsRef.current.push({ key: task.key || `${task.stage.id}:${task.rootPc}`, correct, rt, mode: 'mic' });
+    setFeedback({ correct, rt, gaveUp, stageDone });
+    timerRef.current = setTimeout(nextTask, stageDone ? FEEDBACK_STAGE_MS : correct ? FEEDBACK_OK_MS : FEEDBACK_WRONG_MS);
   };
 
   const onNote = (midi) => {
@@ -287,7 +383,7 @@ export function CagedSession({ settings, update, progress, setProgress, onAgain,
     setMiss(null);
     if (firstAt.current == null) firstAt.current = performance.now();
     if (index + 1 >= task.seq.length) {
-      complete(misses <= CAGED_MAX_MISSES && !hinted);
+      complete(misses <= (task.maxMisses ?? CAGED_MAX_MISSES) && !hinted);
       return;
     }
     setIndex(index + 1);
@@ -329,7 +425,15 @@ export function CagedSession({ settings, update, progress, setProgress, onAgain,
             </div>
           ))}
         </div>
-        <Card className="mb-4">
+        {onPath && (
+          <Card className="mb-4">
+            {summary.milestones.length > 0 && (
+              <p className="mb-3 font-bold text-emerald-400">Geschafft: {stagesRef.current.map(stageTitle).join(', ')}</p>
+            )}
+            <PathStatus path={progress.caged.path} />
+          </Card>
+        )}
+        <Card className={`mb-4 ${onPath && !summary.improved.length && !summary.unlocked.length ? 'hidden' : ''}`}>
           {summary.improved.length > 0 && (
             <div className="flex flex-wrap gap-2 mb-3">
               {summary.improved.slice(0, 12).map((i) => {
@@ -367,6 +471,11 @@ export function CagedSession({ settings, update, progress, setProgress, onAgain,
   const played = new Set(task ? task.seq.slice(0, index).map((n) => `${n.string}:${n.fret}`) : []);
   const expected = task ? task.seq[index] : null;
 
+  const show = task?.kind === 'path' ? task.show : 'none';
+  const formName = task && (task.pos2 ? `${task.pos.id}-Form → ${task.pos2.id}-Form` : `${task.shape}-Form`);
+  const notes = task ? [...task.pos.arp, ...(task.pos2?.arp || [])] : [];
+  const nextStage = CAGED_PATH[progress.caged.path.at];
+
   const board = task && (
     <Fretboard
       strings={strings}
@@ -377,9 +486,9 @@ export function CagedSession({ settings, update, progress, setProgress, onAgain,
       size="md"
       pop
       cell={(s, f) => {
-        const n = task.pos.arp.find((x) => x.string === s && x.fret === f);
+        const n = notes.find((x) => x.string === s && x.fret === f);
         if (n && played.has(`${s}:${f}`)) return { className: 'bg-emerald-500 text-emerald-950', label: degreeLabel(scale, n.semis) };
-        if (n && reveal) return { className: ROLE_STYLE[degreeRole(n.semis)] || 'bg-slate-500 text-white', label: degreeLabel(scale, n.semis) };
+        if (n && (reveal || show === 'all' || (show === 'roots' && n.semis === 0))) return { className: ROLE_STYLE[degreeRole(n.semis)] || 'bg-slate-500 text-white', label: degreeLabel(scale, n.semis) };
         return null;
       }}
     />
@@ -420,16 +529,24 @@ export function CagedSession({ settings, update, progress, setProgress, onAgain,
                   {!feedback ? (
                     <>
                       <div className="text-6xl font-black leading-none">{taskTitle(task, naming, prefer)}</div>
-                      <div className="text-3xl font-black text-indigo-300 mt-2">{task.shape}-Form</div>
+                      <div className="text-3xl font-black text-indigo-300 mt-2">{formName}</div>
                       <p className="text-slate-300 mt-3">
                         {index === 0
-                          ? `Arpeggio ${settings.cagedFromRoot ? 'vom Grundton aus' : 'aufwärts'} · beginne mit Stufe ${degreeLabel(scale, task.seq[0].semis)}`
+                          ? `${task.pos2 ? `${task.pos.id}-Form aufwärts, ${task.pos2.id}-Form abwärts` : `Arpeggio ${settings.cagedFromRoot ? 'vom Grundton aus' : 'aufwärts'}`} · beginne mit Stufe ${degreeLabel(scale, task.seq[0].semis)}`
                           : `Ton ${index + 1} von ${task.seq.length} · Stufe ${degreeLabel(scale, expected.semis)}`}
                       </p>
                       <p className={`h-6 mt-1 font-bold ${miss != null ? 'text-orange-400' : 'text-slate-500 text-sm'}`}>
                         {miss != null ? `nicht ${noteName(miss, names)}` : misses ? `${misses} Fehlton` : ''}
                       </p>
-                      {task.kind === 'new' && (
+                      {task.kind === 'path' && (
+                        <p className="text-sm text-slate-400">
+                          {SHOW_TEXT[show]} <span className="tabular whitespace-nowrap">Schritt {task.stepNo} von {task.steps}</span>
+                        </p>
+                      )}
+                      {onPath && task.kind !== 'path' && (
+                        <span className="inline-block mt-1 px-3 py-1 rounded-full bg-slate-800 text-slate-400 text-sm font-bold">Wiederholung</span>
+                      )}
+                      {!onPath && task.kind === 'new' && (
                         <span className="inline-block mt-1 px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400 text-indigo-300 text-sm font-bold">neu</span>
                       )}
                     </>
@@ -438,15 +555,21 @@ export function CagedSession({ settings, update, progress, setProgress, onAgain,
                       <div className={`flex items-center justify-center gap-3 ${feedback.correct ? 'text-emerald-400' : 'text-orange-400'}`}>
                         {feedback.correct ? <Check className="w-10 h-10" strokeWidth={3} /> : <X className="w-10 h-10" strokeWidth={3} />}
                         <span className="text-3xl font-black">
-                          {feedback.correct ? `${task.shape}-Form` : feedback.gaveUp ? 'Lösung' : hinted ? 'Mit Hilfe' : 'Zu viele Fehltöne'}
+                          {feedback.correct ? (task.pos2 ? `${task.pos.id} → ${task.pos2.id}` : formName) : feedback.gaveUp ? 'Lösung' : hinted ? 'Mit Hilfe' : 'Zu viele Fehltöne'}
                         </span>
                         {feedback.correct && feedback.rt != null && (
                           <span className={`text-xl font-bold tabular ${feedback.rt <= CAGED_FAST_SEC ? 'text-emerald-300' : 'text-slate-400'}`}>{fmtSec(feedback.rt)}</span>
                         )}
                       </div>
                       <p className="text-slate-300 mt-1">
-                        {taskTitle(task, naming, prefer)} · {task.shape}-Form · Bund {task.pos.lo}–{task.pos.hi}
+                        {taskTitle(task, naming, prefer)} · {formName} · Bund {task.pos.lo}–{(task.pos2 || task.pos).hi}
                       </p>
+                      {feedback.stageDone && (
+                        <p className="mt-2 font-bold">
+                          Stufe geschafft.{' '}
+                          {nextStage && (gentleDay(progress, Date.now()) && !chosen ? 'Die nächste beginnt morgen.' : `Weiter mit ${stageTitle(nextStage)}.`)}
+                        </p>
+                      )}
                     </div>
                   )}
                   <div className="landscape:hidden mt-4">{board}</div>
@@ -467,7 +590,7 @@ export function CagedSession({ settings, update, progress, setProgress, onAgain,
                     <div className="flex gap-2 mt-4">
                       <button
                         onClick={() => setHinted(true)}
-                        disabled={hinted}
+                        disabled={hinted || show === 'all'}
                         className="flex-1 py-3 rounded-2xl bg-slate-900 border-2 border-slate-800 text-slate-400 font-bold flex items-center justify-center gap-2 disabled:opacity-40"
                       >
                         <Eye className="w-4 h-4" /> Form zeigen
@@ -480,7 +603,7 @@ export function CagedSession({ settings, update, progress, setProgress, onAgain,
                       </button>
                     </div>
                   )}
-                  <p className="text-xs text-slate-500 text-center mt-3">„Form zeigen“ hilft weiter, die Aufgabe zählt dann als nicht gekonnt.</p>
+                  <p className="text-xs text-slate-500 text-center mt-3">{task.kind === 'path' ? 'Mit „Form zeigen“ kommt dieselbe Aufgabe danach mit mehr Hilfe wieder.' : '„Form zeigen“ hilft weiter, die Aufgabe zählt dann als nicht gekonnt.'}</p>
                 </>
               }
             />

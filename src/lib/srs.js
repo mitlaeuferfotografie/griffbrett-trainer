@@ -49,8 +49,9 @@ export function newUnit(now) {
  * Wertet eine Antwort aus. Gibt eine neue Einheit zurück (keine Mutation).
  * answer: { correct, rt (Sekunden | null), mode: 'mic' | 'tap', now, fastSec, slowSec }
  * fastSec/slowSec: eigene Zeitgrenzen für Übungen, die mehr Orientierung brauchen (CAGED).
+ * gentle: Tag des Wiedereinstiegs – keine Rückstufung; Falsches bleibt fällig und kommt bald wieder.
  */
-export function applyAnswer(unit, { correct, rt = null, mode = 'mic', now, fastSec = FAST_SEC, slowSec = SLOW_SEC }) {
+export function applyAnswer(unit, { correct, rt = null, mode = 'mic', now, fastSec = FAST_SEC, slowSec = SLOW_SEC, gentle = false }) {
   const u = { ...(unit || newUnit(now)) };
   const day = dayKey(now);
   let box = u.box;
@@ -69,8 +70,11 @@ export function applyAnswer(unit, { correct, rt = null, mode = 'mic', now, fastS
   } else {
     box = Math.max(1, box);
   }
-  u.box = box;
-  u.last = now;
+  const spared = gentle && box < u.box;
+  if (!spared) {
+    u.box = box;
+    u.last = now;
+  }
   u.n += 1;
   if (correct) {
     u.ok += 1;

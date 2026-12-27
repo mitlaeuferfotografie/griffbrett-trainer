@@ -16,6 +16,7 @@ import {
   nameKey, chooseNameMode, applyNameAnswer, NAME_KNOWN,
 } from '../lib/intervals.js';
 import { startMic } from '../audio/mic.js';
+import { gentleDay } from '../lib/comeback.js';
 import { useMicStatus, useWakeLock } from '../ui/hooks.js';
 import { Card, Header, MicGate, Segmented, Split, namesOf } from '../ui/common.jsx';
 import { Fretboard, MicAnswer, ProgressBar, Legend, STATUS_STYLE, STATUS_LABEL, fmtTime, improvedProps, improvedMap } from '../ui/board.jsx';
@@ -245,7 +246,7 @@ export function IntervalSession({ settings, update, progress, setProgress, onAga
   progressRef.current = progress;
   const elapsedRef = useRef(0);
   elapsedRef.current = elapsed;
-  const sessionRef = useRef(createSession());
+  const sessionRef = useRef(createSession({ comeback: !!block?.comeback, noNew: gentleDay(progress, Date.now()) }));
   const resultsRef = useRef([]);
   const beforeRef = useRef(progress.intervals.units);
   const timerRef = useRef(null);
@@ -286,7 +287,7 @@ export function IntervalSession({ settings, update, progress, setProgress, onAga
     let p = addPractice(progressRef.current, now, { sec });
     if (results.length && (!blockRef.current || blockRef.current.first)) p = { ...p, totals: { ...p.totals, sessions: p.totals.sessions + 1 } };
     const prevUnlocked = p.intervals.unlocked[tuning.id] || 1;
-    const unlockedNow = computeIntervalUnlocked(strings, p.intervals.units, prevUnlocked, dir);
+    const unlockedNow = gentleDay(p, now) ? prevUnlocked : computeIntervalUnlocked(strings, p.intervals.units, prevUnlocked, dir);
     p = { ...p, intervals: { ...p.intervals, unlocked: { ...p.intervals.unlocked, [tuning.id]: unlockedNow } } };
     const ms = evaluateMilestones(p, strings, names, now);
     p = ms.progress;
@@ -397,7 +398,7 @@ export function IntervalSession({ settings, update, progress, setProgress, onAga
     else delete nameRetry.current[task.key];
     const rt = midi == null ? null : rtMs / 1000;
     setProgress((p) => {
-      const units = { ...p.intervals.units, [res.creditKey]: applyAnswer(p.intervals.units[res.creditKey], { correct: res.correct, rt, mode, now }) };
+      const units = { ...p.intervals.units, [res.creditKey]: applyAnswer(p.intervals.units[res.creditKey], { correct: res.correct, rt, mode, now, gentle: gentleDay(p, now) }) };
       return addPractice({ ...p, intervals: { ...p.intervals, units } }, now, { answers: 1, correct: res.correct ? 1 : 0 });
     });
     sessionRef.current = advanceSession(sessionRef.current, task, res.correct && !nameWrong);

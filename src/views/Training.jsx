@@ -10,6 +10,7 @@ import { createSession, pickTask, advanceSession, judge, validFrets } from '../l
 import {
   addPractice, updateBests, evaluateMilestones, improvements, sessionSummary, todaySeconds, fmtSec,
 } from '../lib/stats.js';
+import { gentleDay } from '../lib/comeback.js';
 import { useMicStatus, useWakeLock } from '../ui/hooks.js';
 import { Card, Header, MicGate, Split, namesOf } from '../ui/common.jsx';
 import {
@@ -93,7 +94,7 @@ export function TrainingView({ settings, update, progress, setProgress, onDone, 
   progressRef.current = progress;
   const elapsedRef = useRef(0);
   elapsedRef.current = elapsed;
-  const sessionRef = useRef(createSession());
+  const sessionRef = useRef(createSession({ comeback: !!block?.comeback, noNew: gentleDay(progress, Date.now()) }));
   const resultsRef = useRef([]);
   const beforeRef = useRef(progress.units);
   const timerRef = useRef(null);
@@ -130,7 +131,7 @@ export function TrainingView({ settings, update, progress, setProgress, onDone, 
     let p = addPractice(progressRef.current, now, { sec });
     if (results.length && (!blockRef.current || blockRef.current.first)) p = { ...p, totals: { ...p.totals, sessions: p.totals.sessions + 1 } };
     const prevUnlocked = p.unlocked[tuning.id] || 1;
-    const unlockedNow = computeUnlocked(groups, strings, fretMax, p.units, prevUnlocked);
+    const unlockedNow = gentleDay(p, now) ? prevUnlocked : computeUnlocked(groups, strings, fretMax, p.units, prevUnlocked);
     p = { ...p, unlocked: { ...p.unlocked, [tuning.id]: unlockedNow } };
     const bests = updateBests(p, results, strings, names);
     p = bests.progress;
@@ -196,7 +197,7 @@ export function TrainingView({ settings, update, progress, setProgress, onDone, 
       : judge(strings, task, midi, fretMax);
     const rt = midi == null ? null : rtMs / 1000;
     setProgress((p) => {
-      const units = { ...p.units, [res.creditKey]: applyAnswer(p.units[res.creditKey], { correct: res.correct, rt, mode, now }) };
+      const units = { ...p.units, [res.creditKey]: applyAnswer(p.units[res.creditKey], { correct: res.correct, rt, mode, now, gentle: gentleDay(p, now) }) };
       return addPractice({ ...p, units }, now, { answers: 1, correct: res.correct ? 1 : 0 });
     });
     sessionRef.current = advanceSession(sessionRef.current, task, res.correct);

@@ -12,8 +12,9 @@ export const WORKING_SET = 5;
 export const RETRY_GAP = 3;
 const RECENT = 3;
 
-export function createSession() {
-  return { asked: 0, newCount: 0, recent: [], retry: [] };
+/** comeback: Bekanntes, Stärkstes zuerst, jede Einheit einmal. noNew: nichts Neues (Tag des Wiedereinstiegs). */
+export function createSession({ comeback = false, noNew = comeback } = {}) {
+  return { asked: 0, newCount: 0, recent: [], retry: [], seen: [], comeback, noNew };
 }
 
 function pickRandom(list, rand) {
@@ -37,10 +38,17 @@ export function pickTask({ strings, positions, units, session, now, rand = Math.
 
   const introduced = positions.filter((p) => units[p.key] && units[p.key].n > 0);
   const byMastery = (a, b) => mastery(units[a.key]) - mastery(units[b.key]);
+  if (session.comeback && introduced.length) {
+    const open = introduced.filter((p) => !session.seen.includes(p.key));
+    const list = (open.length ? open : introduced.filter(notRecent)).sort((a, b) => byMastery(b, a));
+    return make(strings, pickRandom((list.length ? list : introduced).slice(0, 3), rand), 'review');
+  }
+  const onlyKnown = session.noNew && introduced.length > 0;
   const pools = {
     due: () => introduced.filter((p) => isDue(units[p.key], now)).sort(byMastery).slice(0, 5),
     weak: () => [...introduced].sort(byMastery).slice(0, 6),
     new: () => {
+      if (onlyKnown) return [];
       if (session.newCount >= MAX_NEW_PER_SESSION) return [];
       if (introduced.filter((p) => status(units[p.key]) === 'unsicher').length >= WORKING_SET) return [];
       const fresh = positions.filter((p) => !units[p.key] || units[p.key].n === 0);
@@ -64,8 +72,9 @@ export function pickTask({ strings, positions, units, session, now, rand = Math.
     if (pick) return make(strings, pick, kind);
   }
   // alles kürzlich gefragt: irgendeine andere Position
-  const any = positions.filter(notRecent);
-  return make(strings, pickRandom(any.length ? any : positions, rand), 'weak');
+  const base = onlyKnown ? introduced : positions;
+  const any = base.filter(notRecent);
+  return make(strings, pickRandom(any.length ? any : base, rand), 'weak');
 }
 
 export function makeTask(strings, p, kind) {
@@ -77,10 +86,12 @@ export function advanceSession(session, task, correct) {
   const retry = session.retry.filter((r) => r.key !== task.key);
   if (!correct) retry.push({ key: task.key, at: session.asked + 1 + RETRY_GAP });
   return {
+    ...session,
     asked: session.asked + 1,
     newCount: session.newCount + (task.kind === 'new' ? 1 : 0),
     recent: [...session.recent, task.key].slice(-RECENT),
     retry,
+    seen: [...session.seen, task.key],
   };
 }
 

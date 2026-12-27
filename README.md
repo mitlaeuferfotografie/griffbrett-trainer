@@ -19,6 +19,7 @@ Privates Projekt, **nicht** auf der Übersichtsseite der Lern-Apps eingetragen.
 | Tonarten-Übersicht (Griffbrett bis Bund 24) + Übung „Stufen finden“ | fertig (28.10.2026) |
 | Griffbrett waagerecht (dicke Saite unten, Punkte auf Saiten) + Querformat für Übungen | fertig (28.10.2026) |
 | CAGED-Ansicht (Tonarten → CAGED) + CAGED-Übung (Üben → CAGED) | fertig (28.10.2026), Praxistest steht aus |
+| Wiedereinstieg nach Übungspause, CAGED-Weg mit verblassender Hilfe | fertig (27.12.2026), Praxistest steht aus |
 | Tagesrunde (Töne, Intervalle, CAGED in einer Session) | fertig (27.12.2026), Praxistest steht aus |
 | Nachspielen (Intervalle und Phrasen nach Gehör) | fertig (27.12.2026), Praxistest steht aus (v. a. Lautstärke am iPhone) |
 | Metal-Licks (Sweeps, Läufe, Riffs) mit Tab, Anhören, Metronom | fertig (27.12.2026), Praxistest steht aus |
@@ -35,6 +36,10 @@ Privates Projekt, **nicht** auf der Übersichtsseite der Lern-Apps eingetragen.
 - **Tonarten:** Grundton und Tonart als kompakte Auswahlfelder (iPhone: Auswahl-Walze), Griffbrett direkt darunter, Anzeige-Optionen ausklappbar.
 - **Griffbrett waagerecht wie die Gitarre auf dem Schoß:** Sattel links, Bünde nach rechts, **dicke Saite unten, hohe E-Saite oben**. Saiten als Linien (unten dicker), Bundstäbchen, Lagenpunkte (3, 5, 7, 9, 12 doppelt …), Töne als farbige Punkte. Dunkles Holz in beiden Modi (Klassen `neck-*` in `tailwind-input.css`). Bei mehr als 12 Bünden zwei Hälften untereinander (0/1–12, 13–24).
 - **Querformat:** Die Übungen (Ton finden, Ein Ton, Challenge, Intervalle, Stufen finden) zeigen quer links die Aufgabe und rechts Griffbrett und Eingabe – ideal mit dem Handy quer auf dem Notenständer. Hochformat funktioniert weiterhin.
+
+### Wiedereinstieg (`src/lib/comeback.js`)
+- Nach **7 Tagen ohne Übung** wird aus der Tagesrunde eine **kurze Auffrischung**: je Bereich mit Bekanntem 1 Minute, das Stärkste zuerst, jede Einheit einmal. Auswertung „Das sitzt noch: x von y“ (gezählt wird der erste Versuch).
+- Den ganzen Tag gilt in allen Übungen mit Lernstand: **Fehler stufen nicht zurück** (sie bleiben fällig), nichts Neues, keine Freischaltung. „Weiter üben“ bleibt bei den bekannten Bereichen.
 
 ### Start: Tagesrunde (`src/lib/daily.js`, `src/views/Daily.jsx`)
 - Ein Tipp auf **Start**, Dauer 3 / 5 / 10 Minuten (Standard 5). Drei Blöcke nacheinander: **Ton finden → Intervalle → CAGED**, bei **10 Minuten** dazu **Triaden** als vierter Block. Der Startknopf zeigt die Aufteilung.
@@ -109,7 +114,8 @@ Ein Grundton wird auf dem Griffbrett gezeigt (mit Name und Saite), gefragt ist z
 ### CAGED (`src/lib/caged.js`, `src/views/Caged.jsx`, `src/views/CagedTrainer.jsx`)
 - Formen als Daten: offene Griffe C, A, G, E, D (Dur und Moll) mit Grundton und Lage-Fenster, verschoben um `shift` Bünde. Nur für Standardstimmung (7 Saiten: obere sechs); Drop-Stimmungen bekommen einen Hinweis.
 - **Ansicht** (Reiter Tonarten, Umschalter „Anzeigen · CAGED · Finden“): Grundton + Dur/Moll, Formen in Hals-Reihenfolge (z. B. C-Dur: C 0–3, A 2–5, G 4–8, E 7–10, D 9–13). Schichten **Griff · Arpeggio · Tonleiter** (Dur/Moll oder Pentatonik im Lage-Fenster). „Alle“ färbt jede Form fest ein (Überlappung → Form, deren Griff den Ton enthält, sonst nächstgelegene Lage); Einzelform mit Stufenfarben, Rest des Halses als kleine Punkte. Arpeggio/Tonleiter einer Form über „Muster spielen“ (`PatternRun`) üben, Bestzeit in `bests.patterns` (Schlüssel `caged:…`).
-- **Übung** (Üben → CAGED): Aufgabe „D-Dur · A-Form“, Lage selbst finden, Arpeggio der Form aufwärts spielen (tiefste Lage bis Bund 15, jeder Ton einmal; doppelte Töne zählen auf der höheren Saite). Schalter **Vom Grundton aus** (Standard aus): Grundton → höchster Ton → tiefster Ton → Grundton. Reaktionszeit = bis zum ersten richtigen Ton; Suchtöne davor zählen nicht. Richtig bei höchstens 1 Fehlton und ohne „Form zeigen“. Schnell heißt hier ≤ 6 s, langsam > 15 s (sonst 3 s / 8 s), weil die Lage erst gefunden werden muss. Ein angefangenes Arpeggio darf nach Ablauf der Zeit bis zu 20 s zu Ende gespielt werden. Lerneinheit `<major|minor>:<Form>:<Tonklasse>` in `progress.caged`, Gruppen: Dur E+A → Dur C+G+D → Moll E+A → Moll C+G+D (Freischaltung 80 %/50 % wie überall).
+- **Weg** (Üben → CAGED, Grundeinstellung, auch im CAGED-Block der Tagesrunde; `src/lib/cagedpath.js`): 22 Stufen, erst Dur, dann Moll. Je Form drei Grundtöne; die Hilfe verblasst: ganze Form → nur Grundtöne → leeres Griffbrett. Danach **Übergänge** zur Nachbarform (eine aufwärts, die nächste abwärts, gemeinsamer Grundton), am Ende alle fünf Formen eines Akkords. Klappt eine Aufgabe nicht, kommt sie mit mehr Hilfe wieder. Stufen lassen sich wiederholen und überspringen. Jede dritte Aufgabe wiederholt Fälliges aus geschafften Formen. Im Lernstand zählt nur, was ohne sichtbare Hilfe gespielt wurde.
+- **Frei üben** (Üben → CAGED): Aufgabe „D-Dur · A-Form“, Lage selbst finden, Arpeggio der Form aufwärts spielen (tiefste Lage bis Bund 15, jeder Ton einmal; doppelte Töne zählen auf der höheren Saite). Schalter **Vom Grundton aus** (Standard aus): Grundton → höchster Ton → tiefster Ton → Grundton. Reaktionszeit = bis zum ersten richtigen Ton; Suchtöne davor zählen nicht. Richtig bei höchstens 1 Fehlton und ohne „Form zeigen“. Schnell heißt hier ≤ 6 s, langsam > 15 s (sonst 3 s / 8 s), weil die Lage erst gefunden werden muss. Ein angefangenes Arpeggio darf nach Ablauf der Zeit bis zu 20 s zu Ende gespielt werden. Lerneinheit `<major|minor>:<Form>:<Tonklasse>` in `progress.caged`, Gruppen: Dur E+A → Dur C+G+D → Moll E+A → Moll C+G+D (Freischaltung 80 %/50 % wie überall).
 
 ### Triaden (`src/lib/triads.js`, `src/views/Triads.jsx`)
 - **Aufgabe:** „D-Dur · 1. Umkehrung · G-H-E“ – Lage finden, die drei Töne **einzeln** von unten nach oben spielen. Enge Lage auf drei benachbarten Saiten, Bund 0–15; passt die Form in zwei Oktaven, zählen beide (der erste richtige Ton legt die Lage fest).
@@ -222,6 +228,8 @@ src/
     srs.js             Lerneinheiten, Leitner-Boxen mit Reaktionszeit, Fälligkeit
     curriculum.js      Gruppen, Freischaltung, aktive Positionen
     session.js         Aufgabenwahl, Prüflogik (Tonklasse + Lage)
+    comeback.js        Wiedereinstieg nach Pause, Plan der heutigen Runde
+    cagedpath.js       CAGED-Weg: Stufen, Schritte, Hilfe
     daily.js           Tagesrunde: Fälliges je Bereich, Zeitverteilung
     stats.js           Übungstage, Wochenziel, Bestwerte, Meilensteine, Zusammenfassung
     arcade.js          „Tonlauf“: Tempo, Timing-Zonen, Punkte, Stufen, Tonvorrat

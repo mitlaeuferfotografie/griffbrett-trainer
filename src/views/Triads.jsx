@@ -14,6 +14,7 @@ import {
   triadPositions, cagedShapeOf, triadUnits, computeTriadsUnlocked, triadUnlockProgress, makeTriadTask, stepTriad, expectedMidis,
 } from '../lib/triads.js';
 import { startMic } from '../audio/mic.js';
+import { gentleDay } from '../lib/comeback.js';
 import { useMicStatus } from '../ui/hooks.js';
 import { Card, Header, MicGate, Split, Segmented, SelectField, namesOf } from '../ui/common.jsx';
 import { Fretboard, MicAnswer, ProgressBar, Legend, STATUS_STYLE, STATUS_LABEL, fmtTime, improvedProps, improvedMap } from '../ui/board.jsx';
@@ -223,7 +224,7 @@ export function TriadSession({ settings, update, progress, setProgress, onAgain,
   progressRef.current = progress;
   const elapsedRef = useRef(0);
   elapsedRef.current = elapsed;
-  const sessionRef = useRef(createSession());
+  const sessionRef = useRef(createSession({ comeback: !!block?.comeback, noNew: gentleDay(progress, Date.now()) }));
   const resultsRef = useRef([]);
   const beforeRef = useRef(progress.triads.units);
   const timerRef = useRef(null);
@@ -259,7 +260,7 @@ export function TriadSession({ settings, update, progress, setProgress, onAgain,
     let p = addPractice(progressRef.current, now, { sec: Math.round(elapsedRef.current / 1000) });
     if (results.length && (!blockRef.current || blockRef.current.first)) p = { ...p, totals: { ...p.totals, sessions: p.totals.sessions + 1 } };
     const prev = p.triads.unlocked || 1;
-    const nowUnlocked = computeTriadsUnlocked(strings, p.triads.units, prev);
+    const nowUnlocked = gentleDay(p, now) ? prev : computeTriadsUnlocked(strings, p.triads.units, prev);
     p = { ...p, triads: { ...p.triads, unlocked: nowUnlocked } };
     setProgress(() => p);
     const result = {
@@ -317,7 +318,7 @@ export function TriadSession({ settings, update, progress, setProgress, onAgain,
     const correct = ok && !gaveUp;
     const rt = gaveUp ? null : (performance.now() - arm.shownAt) / 1000;
     setProgress((p) => {
-      const u = { ...p.triads.units, [task.key]: applyAnswer(p.triads.units[task.key], { correct, rt, mode: 'mic', now, fastSec: TRIAD_FAST_SEC, slowSec: TRIAD_SLOW_SEC }) };
+      const u = { ...p.triads.units, [task.key]: applyAnswer(p.triads.units[task.key], { correct, rt, mode: 'mic', now, fastSec: TRIAD_FAST_SEC, slowSec: TRIAD_SLOW_SEC, gentle: gentleDay(p, now) }) };
       return addPractice({ ...p, triads: { ...p.triads, units: u } }, now, { answers: 1, correct: correct ? 1 : 0 });
     });
     sessionRef.current = advanceSession(sessionRef.current, task, correct);

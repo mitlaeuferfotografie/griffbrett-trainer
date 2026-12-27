@@ -5,6 +5,7 @@ import { isDue } from './srs.js';
 import { buildGroups, computeUnlocked, activePositions } from './curriculum.js';
 import { activeShapes, computeIntervalUnlocked } from './intervals.js';
 import { triadUnits, computeTriadsUnlocked } from './triads.js';
+import { introducedCaged } from './cagedpath.js';
 import { cagedBase, cagedUnits, computeCagedUnlocked } from './caged.js';
 
 export const MIN_BLOCK_SEC = 60;
@@ -24,7 +25,7 @@ export function dueCount(positions, units, now) {
   return positions.filter((p) => units[p.key] && units[p.key].n > 0 && isDue(units[p.key], now)).length;
 }
 
-/** Fällige Einheiten je Bereich; Bereiche ohne Aufgaben (z. B. CAGED in Drop-Stimmung) fehlen. */
+/** Fällige (due) und bereits eingeführte (known) Einheiten je Bereich; Bereiche ohne Aufgaben (z. B. CAGED in Drop-Stimmung) fehlen. */
 export function dailyLoads({ settings, progress, tuning, now }) {
   const { strings, id } = tuning;
   const { fretMax, intervalDir: dir } = settings;
@@ -38,7 +39,7 @@ export function dailyLoads({ settings, progress, tuning, now }) {
     triads: triadUnits(strings, computeTriadsUnlocked(strings, progress.triads.units, progress.triads.unlocked)),
   };
   const units = { notes: progress.units, intervals: iv.units, caged: progress.caged.units, triads: progress.triads.units };
-  return DAILY_AREAS.filter((a) => positions[a.id].length).map((a) => ({ id: a.id, due: dueCount(positions[a.id], units[a.id], now) }));
+  return DAILY_AREAS.filter((a) => positions[a.id].length).map((a) => ({ id: a.id, due: dueCount(positions[a.id], units[a.id], now), known: a.id === 'caged' ? introducedCaged(units.caged).length : positions[a.id].filter((p) => units[a.id][p.key]?.n > 0).length }));
 }
 
 /** Zeit auf die Bereiche verteilen: [{ id, label, title, due, mic, sec }], Summe = minutes. mic: nur mit Mikrofon möglich. */

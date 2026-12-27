@@ -9,6 +9,7 @@ import { applyAnswer, unitKey } from '../lib/srs.js';
 import { judge, validFrets } from '../lib/session.js';
 import { addPractice, fmtSec } from '../lib/stats.js';
 import { startMic } from '../audio/mic.js';
+import { gentleDay } from '../lib/comeback.js';
 import { useMicStatus, useWakeLock } from '../ui/hooks.js';
 import { Card, Header, MicGate, Split, namesOf } from '../ui/common.jsx';
 import { MicAnswer, TapAnswer, FeedbackBoard } from '../ui/board.jsx';
@@ -72,7 +73,7 @@ export function OneNoteView({ settings, update, setProgress, onBack }) {
     const res = midi == null ? { correct: false, playedFret: null, creditKey: task.key } : judge(strings, task, midi, fretMax);
     const rt = midi == null ? null : rtMs / 1000;
     setProgress((p) => {
-      const units = { ...p.units, [res.creditKey]: applyAnswer(p.units[res.creditKey], { correct: res.correct, rt, mode, now }) };
+      const units = { ...p.units, [res.creditKey]: applyAnswer(p.units[res.creditKey], { correct: res.correct, rt, mode, now, gentle: gentleDay(p, now) }) };
       return addPractice({ ...p, units }, now, { answers: 1, correct: res.correct ? 1 : 0 });
     });
     if (midi != null) lastMidi.current = midi;

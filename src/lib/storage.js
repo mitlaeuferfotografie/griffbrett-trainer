@@ -30,6 +30,7 @@ export const DEFAULT_SETTINGS = {
   metroBpm: 60,
   metroSub: 2, // Töne pro Schlag (1–4)
   metroSound: true, // Klick hörbar (sonst nur Anzeige)
+  cagedMode: 'path', // CAGED-Übung: 'path' (Weg) | 'free'
   lickGroup: 'sweep', // Licks: zuletzt gewählte Gruppe
   lickStrings: 3, // Sweeps: Filter nach Saitenzahl (3, 5, 6)
   lickRecent: [], // Licks: zuletzt geübt, neuestes zuerst

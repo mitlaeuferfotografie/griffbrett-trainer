@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Play, Unlock } from 'lucide-react';
 import { getTuning } from '../lib/tunings.js';
-import { dailyLoads, planDaily } from '../lib/daily.js';
+import { todaysPlan } from '../lib/comeback.js';
 import { todaySeconds } from '../lib/stats.js';
 import { stopMic } from '../audio/mic.js';
 import { useMicStatus, useWakeLock } from '../ui/hooks.js';
@@ -26,8 +26,8 @@ const INTRO = {
 export function DailyView({ settings, update, progress, setProgress, onAgain, onMenu }) {
   const tuning = getTuning(settings.tuningId, settings.stringCount);
   // Plan steht zu Beginn der Runde fest
-  const plan = useMemo(
-    () => planDaily(dailyLoads({ settings, progress, tuning, now: Date.now() }), settings.sessionMinutes),
+  const { plan, comeback } = useMemo(
+    () => todaysPlan({ settings, progress, tuning, now: Date.now() }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
@@ -65,7 +65,7 @@ export function DailyView({ settings, update, progress, setProgress, onAgain, on
   };
 
   if (phase === 'summary') {
-    return <DailySummary done={done} settings={settings} progress={progress} onAgain={onAgain} onMenu={onMenu} />;
+    return <DailySummary comeback={comeback} done={done} settings={settings} progress={progress} onAgain={onAgain} onMenu={onMenu} />;
   }
 
   const area = plan[index];
@@ -97,13 +97,13 @@ export function DailyView({ settings, update, progress, setProgress, onAgain, on
         update={update}
         progress={progress}
         setProgress={setProgress}
-        block={{ durationMs: area.sec * 1000, first: index === 0, inputMode, onDone }}
+        block={{ durationMs: area.sec * 1000, first: index === 0, comeback, inputMode, onDone }}
       />
     </KeepMic.Provider>
   );
 }
 
-function DailySummary({ done, settings, progress, onAgain, onMenu }) {
+function DailySummary({ comeback, done, settings, progress, onAgain, onMenu }) {
   const answers = done.reduce((n, d) => n + d.summary.answers, 0);
   const correct = done.reduce((n, d) => n + d.summary.correct, 0);
   const better = done.reduce((n, d) => n + d.summary.improved.length, 0);
@@ -111,10 +111,21 @@ function DailySummary({ done, settings, progress, onAgain, onMenu }) {
   const milestones = done.flatMap((d) => d.summary.milestones || []);
   const today = todaySeconds(progress, Date.now());
   const goal = settings.sessionMinutes * 60;
+  const units = done.reduce((n, d) => n + d.summary.units, 0);
+  const held = done.reduce((n, d) => n + d.summary.held, 0);
   return (
     <div className="reveal">
-      <Header title="Tagesrunde beendet" />
-      <div className="grid grid-cols-3 gap-2 mb-4">
+      <Header title={comeback ? 'Willkommen zurück' : 'Tagesrunde beendet'} />
+      {comeback && units > 0 && (
+        <Card className="mb-4 text-center">
+          <p className="text-slate-400 font-bold">{held ? 'Das sitzt noch' : 'Aufgefrischt'}</p>
+          <p className="text-5xl font-black tabular mt-1">{held ? `${held} von ${units}` : units}</p>
+          <p className="text-slate-300 text-sm mt-3">
+            {held < units ? 'Der Rest kommt in den nächsten Runden wieder. ' : ''}Dein Lernstand ist nicht gesunken. Neues kommt erst morgen dazu.
+          </p>
+        </Card>
+      )}
+      <div className={`grid grid-cols-3 gap-2 mb-4 ${comeback ? 'hidden' : ''}`}>
         {[
           ['Antworten', answers],
           ['richtig', answers ? `${Math.round((correct / answers) * 100)} %` : '–'],
@@ -133,7 +144,7 @@ function DailySummary({ done, settings, progress, onAgain, onMenu }) {
               <div className="flex items-baseline justify-between gap-3">
               <span className="font-black text-lg">{d.label}</span>
               <span className="text-slate-300 text-sm tabular text-right">
-                {d.summary.answers ? `${d.summary.correct} von ${d.summary.answers} richtig` : 'keine Antworten'}
+                {!d.summary.answers ? 'keine Antworten' : comeback ? (d.summary.held ? `${d.summary.held} von ${d.summary.units} sitzen noch` : `${d.summary.units} aufgefrischt`) : `${d.summary.correct} von ${d.summary.answers} richtig`}
                 {d.summary.improved.length ? ` · ${d.summary.improved.length} verbessert` : ''}
               </span>
               </div>
@@ -172,7 +183,7 @@ function DailySummary({ done, settings, progress, onAgain, onMenu }) {
       )}
       <div className="flex gap-3">
         <button onClick={onAgain} className="flex-1 py-4 rounded-2xl bg-indigo-600 border-2 border-indigo-400 text-white font-black text-lg active:scale-95 transition-transform">
-          Noch eine Runde
+          {comeback ? 'Weiter üben' : 'Noch eine Runde'}
         </button>
         <button onClick={onMenu} className="flex-1 py-4 rounded-2xl bg-slate-800 border-2 border-slate-700 font-bold active:scale-95 transition-transform">
           Fertig

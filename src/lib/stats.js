@@ -3,6 +3,7 @@
 import { dayKey, daysBetween, status, STATUS_ORDER } from './srs.js';
 import { buildGroups, groupUnits, groupLabel, allPositions } from './curriculum.js';
 import { stringName } from './fretboard.js';
+import { newPath } from './cagedpath.js';
 import { INTERVAL_GROUPS, activeShapes } from './intervals.js';
 
 export const WEEK_GOAL_DAYS = 4;
@@ -15,7 +16,8 @@ export const DEFAULT_PROGRESS = {
   totals: { sessions: 0, answers: 0, correct: 0, sec: 0 },
   bests: { run: 0, sitzt: 0, rtByString: {}, challenge: {}, arcade: {}, patterns: {}, patternTempo: {} },
   intervals: { units: {}, unlocked: {}, names: {} }, // Ausbaustufe 2: Formen-Lernstand, freie Gruppen je Stimmung
-  caged: { units: {}, unlocked: 1 }, // CAGED-Übung: Form × Grundton, freie Gruppen
+  caged: { units: {}, unlocked: 1, path: newPath() }, // CAGED-Übung: Form × Grundton, freie Gruppen, Stand auf dem Weg
+  comeback: null, // { day } – Tag des letzten Wiedereinstiegs
   triads: { units: {}, unlocked: 1 }, // Triaden: Form (Tongeschlecht × Saitengruppe × Umkehrung), freie Gruppen
   hearing: { units: {}, unlocked: 1, phrase: { len: 3, streak: 0, best: 0 } }, // Nachspielen: Abstände, freie Gruppen, Phrasenlänge
   milestones: {}, // id → { day, label }
@@ -31,7 +33,7 @@ export function normalizeProgress(p) {
     ...(p || {}),
     totals: { ...d.totals, ...(p?.totals || {}) },
     intervals: { units: { ...(p?.intervals?.units || {}) }, unlocked: { ...(p?.intervals?.unlocked || {}) }, names: { ...(p?.intervals?.names || {}) } },
-    caged: { units: { ...(p?.caged?.units || {}) }, unlocked: p?.caged?.unlocked || 1 },
+    caged: { units: { ...(p?.caged?.units || {}) }, unlocked: p?.caged?.unlocked || 1, path: { ...newPath(), ...(p?.caged?.path || {}) } },
     triads: { units: { ...(p?.triads?.units || {}) }, unlocked: p?.triads?.unlocked || 1 },
     hearing: { units: { ...(p?.hearing?.units || {}) }, unlocked: p?.hearing?.unlocked || 1, phrase: { ...d.hearing.phrase, ...(p?.hearing?.phrase || {}) } },
     bests: { ...d.bests, ...(p?.bests || {}), rtByString: { ...(p?.bests?.rtByString || {}) }, challenge: { ...(p?.bests?.challenge || {}) }, arcade: { ...(p?.bests?.arcade || {}) }, patterns: { ...(p?.bests?.patterns || {}) }, patternTempo: { ...(p?.bests?.patternTempo || {}) } },
@@ -226,10 +228,15 @@ export function sessionSummary(results) {
   const answers = results.length;
   const correct = results.filter((r) => r.correct).length;
   const rts = results.filter((r) => r.correct && r.mode === 'mic' && r.rt != null).map((r) => r.rt);
+  const first = new Map();
+  results.forEach((r) => first.has(r.key) || first.set(r.key, r.correct));
   return {
     answers,
     correct,
     rate: answers ? correct / answers : 0,
+    // Verschiedene Einheiten und wie viele davon beim ersten Mal richtig waren
+    units: first.size,
+    held: [...first.values()].filter(Boolean).length,
     avgRt: rts.length ? rts.reduce((a, b) => a + b, 0) / rts.length : null,
   };
 }

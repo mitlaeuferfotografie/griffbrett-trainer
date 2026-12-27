@@ -5,7 +5,7 @@ import {
 import { startMic } from './audio/mic.js';
 import { getTuning, tuningNotes } from './lib/tunings.js';
 import { loadData, saveData, isStandalone, isIOS, requestPersistence } from './lib/storage.js';
-import { dailyLoads, planDaily } from './lib/daily.js';
+import { isComeback, startComeback, todaysPlan } from './lib/comeback.js';
 import { todaySeconds, weekDays, WEEK_GOAL_DAYS, needsBackup } from './lib/stats.js';
 import { BUILD, namesOf, ListRow, Tile, TabBar } from './ui/common.jsx';
 import { Ring } from './ui/board.jsx';
@@ -71,6 +71,8 @@ const EXERCISES = [
   },
 ];
 
+const PRACTICE_VIEWS = ['daily', ...EXERCISES.flatMap((g) => g.items.map((e) => e.view))];
+
 // ==========================================
 // REITER „ÜBEN“
 // ==========================================
@@ -84,7 +86,8 @@ function Menu({ settings, update, progress, go, onExport, onSnooze }) {
   const today = todaySeconds(progress, now);
   const goal = settings.sessionMinutes * 60;
   const week = weekDays(progress, now);
-  const plan = planDaily(dailyLoads({ settings, progress, tuning, now }), settings.sessionMinutes);
+  const { plan, comeback } = todaysPlan({ settings, progress, tuning, now });
+  const planMinutes = plan.reduce((n, b) => n + b.sec, 0) / 60;
   return (
     <div>
       <div className="mb-4 mt-2">
@@ -152,12 +155,15 @@ function Menu({ settings, update, progress, go, onExport, onSnooze }) {
                 <Play className="w-9 h-9" fill="currentColor" />
               </div>
               <div className="flex-1">
-                <div className="text-3xl font-black">Start</div>
-                <div className="text-indigo-100 font-bold">Tagesrunde · {settings.sessionMinutes} Minuten</div>
+                <div className={`font-black ${comeback ? 'text-2xl leading-tight' : 'text-3xl'}`}>{comeback ? 'Willkommen zurück' : 'Start'}</div>
+                <div className="text-indigo-100 font-bold">
+                  {comeback ? 'Kurze Auffrischung' : 'Tagesrunde'} · {comeback ? planMinutes : settings.sessionMinutes} {comeback && planMinutes === 1 ? 'Minute' : 'Minuten'}
+                </div>
                 <div className="text-indigo-100 text-sm">{plan.map((b) => `${b.label} ${String(b.sec / 60).replace('.', ',')}′`).join(' · ')}</div>
               </div>
             </button>
-            <div className="flex gap-2 mt-4">
+            {comeback && <p className="text-indigo-100 text-sm mt-3">Nur Bekanntes, das Stärkste zuerst. Fehler kosten heute nichts.</p>}
+            <div className={`flex gap-2 mt-4 ${comeback ? 'hidden' : ''}`}>
               {[3, 5, 10].map((m) => (
                 <button
                   key={m}
@@ -261,6 +267,8 @@ export default function App() {
   // Mikrofon direkt im Tipp starten (iOS verlangt eine Nutzergeste), sofern schon erklärt
   const go = (v, needsMic) => {
     if (needsMic && settings.micExplained) startMic();
+    // Erste Übung nach längerer Pause: Schontag beginnen
+    if (PRACTICE_VIEWS.includes(v)) setProgress((p) => (isComeback(p, Date.now()) ? startComeback(p, Date.now()) : p));
     if (v === 'train' || v === 'daily') setRunKey((k) => k + 1);
     if (TAB_IDS.includes(v)) setTab(v);
     setView(v);

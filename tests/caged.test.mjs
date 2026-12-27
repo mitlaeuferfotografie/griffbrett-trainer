@@ -88,7 +88,7 @@ test('CAGED-Übung: Freischaltung nach Fortschritt, Lernstand alter Daten', () =
   for (const u of cagedUnits(1)) units[u.key] = { ...newUnit(now), n: 4, box: 3, fastDays: ['2026-10-27', '2026-10-28'] };
   assert.ok(computeCagedUnlocked(units, 1) >= 2);
   assert.equal(cagedKey('major', 'E', 9), 'major:E:9');
-  assert.deepEqual(normalizeProgress({}).caged, { units: {}, unlocked: 1 });
+  assert.deepEqual(normalizeProgress({}).caged, { units: {}, unlocked: 1, path: { at: 0, step: 0, help: 0, done: [] } });
 });
 
 import { rootFirstOrder } from '../src/lib/caged.js';

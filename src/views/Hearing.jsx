@@ -17,6 +17,7 @@ import {
 } from '../lib/hearing.js';
 import { startMic } from '../audio/mic.js';
 import { playSequence, stopPlayback } from '../audio/player.js';
+import { gentleDay } from '../lib/comeback.js';
 import { useMicStatus } from '../ui/hooks.js';
 import { Card, Header, MicGate, Split, Segmented, namesOf } from '../ui/common.jsx';
 import { Fretboard, MicAnswer, ProgressBar, Legend, STATUS_STYLE, STATUS_LABEL, fmtTime, improvedProps, improvedMap } from '../ui/board.jsx';
@@ -172,7 +173,7 @@ function HearingSession({ mode, settings, update, progress, setProgress, onAgain
   progressRef.current = progress;
   const elapsedRef = useRef(0);
   elapsedRef.current = elapsed;
-  const sessionRef = useRef(createSession());
+  const sessionRef = useRef(createSession({ noNew: gentleDay(progress, Date.now()) }));
   const resultsRef = useRef([]);
   const beforeRef = useRef(progress.hearing.units);
   const timerRef = useRef(null);
@@ -246,7 +247,7 @@ function HearingSession({ mode, settings, update, progress, setProgress, onAgain
     let p = addPractice(progressRef.current, now, { sec: Math.round(elapsedRef.current / 1000) });
     if (results.length) p = { ...p, totals: { ...p.totals, sessions: p.totals.sessions + 1 } };
     const prev = p.hearing.unlocked || 1;
-    const nowUnlocked = computeHearingUnlocked(p.hearing.units, prev);
+    const nowUnlocked = gentleDay(p, now) ? prev : computeHearingUnlocked(p.hearing.units, prev);
     p = { ...p, hearing: { ...p.hearing, unlocked: nowUnlocked } };
     setProgress(() => p);
     setSummary({
@@ -312,7 +313,7 @@ function HearingSession({ mode, settings, update, progress, setProgress, onAgain
       const hearing =
         task.type === 'phrase'
           ? { ...h, phrase: applyPhrase(h.phrase, ok) }
-          : { ...h, units: { ...h.units, [task.key]: applyAnswer(h.units[task.key], { correct: ok, rt, mode: 'mic', now, fastSec: HEAR_FAST_SEC, slowSec: HEAR_SLOW_SEC }) } };
+          : { ...h, units: { ...h.units, [task.key]: applyAnswer(h.units[task.key], { correct: ok, rt, mode: 'mic', now, fastSec: HEAR_FAST_SEC, slowSec: HEAR_SLOW_SEC, gentle: gentleDay(p, now) }) } };
       return addPractice({ ...p, hearing }, now, { answers: 1, correct: ok ? 1 : 0 });
     });
     if (task.type === 'interval') sessionRef.current = advanceSession(sessionRef.current, task, ok);
