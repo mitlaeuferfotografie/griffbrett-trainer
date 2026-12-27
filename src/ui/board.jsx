@@ -253,7 +253,7 @@ export function MicAnswer({ settings, task, armed, blockMidi, onNote, isCorrect 
     const s = st.current;
     if (s.done) return;
     if (u.onset) s.onset = true;
-    if (frame.time - s.start < 250) return;
+    if (frame.time - s.start < (task.guardMs ?? 250)) return;
     // noch klingender vorheriger Ton zählt nicht (außer nach neuem Anschlag)
     const uu = u.event && u.event.midi === blockMidi && !s.onset ? { ...u, event: null } : u;
     let midi = null;

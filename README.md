@@ -20,6 +20,7 @@ Privates Projekt, **nicht** auf der Übersichtsseite der Lern-Apps eingetragen.
 | Griffbrett waagerecht (dicke Saite unten, Punkte auf Saiten) + Querformat für Übungen | fertig (28.10.2026) |
 | CAGED-Ansicht (Tonarten → CAGED) + CAGED-Übung (Üben → CAGED) | fertig (28.10.2026), Praxistest steht aus |
 | Tagesrunde (Töne, Intervalle, CAGED in einer Session) | fertig (27.12.2026), Praxistest steht aus |
+| Triaden auf Saitengruppen (Üben → Triaden) | fertig (27.12.2026), Praxistest steht aus |
 | **Ausbaustufe 3:** Improvisieren – Live-Stufen, Lage-Schätzung, Auswertung Tonleiter/Modus | erste Version fertig (28.10.2026), Praxistest steht aus |
 
 ## Funktionen
@@ -91,6 +92,14 @@ Ein Grundton wird auf dem Griffbrett gezeigt (mit Name und Saite), gefragt ist z
 - Formen als Daten: offene Griffe C, A, G, E, D (Dur und Moll) mit Grundton und Lage-Fenster, verschoben um `shift` Bünde. Nur für Standardstimmung (7 Saiten: obere sechs); Drop-Stimmungen bekommen einen Hinweis.
 - **Ansicht** (Reiter Tonarten, Umschalter „Anzeigen · CAGED · Finden“): Grundton + Dur/Moll, Formen in Hals-Reihenfolge (z. B. C-Dur: C 0–3, A 2–5, G 4–8, E 7–10, D 9–13). Schichten **Griff · Arpeggio · Tonleiter** (Dur/Moll oder Pentatonik im Lage-Fenster). „Alle“ färbt jede Form fest ein (Überlappung → Form, deren Griff den Ton enthält, sonst nächstgelegene Lage); Einzelform mit Stufenfarben, Rest des Halses als kleine Punkte. Arpeggio/Tonleiter einer Form über „Muster spielen“ (`PatternRun`) üben, Bestzeit in `bests.patterns` (Schlüssel `caged:…`).
 - **Übung** (Üben → CAGED): Aufgabe „D-Dur · A-Form“, Lage selbst finden, Arpeggio der Form aufwärts spielen (tiefste Lage bis Bund 15, jeder Ton einmal; doppelte Töne zählen auf der höheren Saite). Schalter **Vom Grundton aus** (Standard aus): Grundton → höchster Ton → tiefster Ton → Grundton. Reaktionszeit = bis zum ersten richtigen Ton; Suchtöne davor zählen nicht. Richtig bei höchstens 1 Fehlton und ohne „Form zeigen“. Schnell heißt hier ≤ 6 s, langsam > 15 s (sonst 3 s / 8 s), weil die Lage erst gefunden werden muss. Ein angefangenes Arpeggio darf nach Ablauf der Zeit bis zu 20 s zu Ende gespielt werden. Lerneinheit `<major|minor>:<Form>:<Tonklasse>` in `progress.caged`, Gruppen: Dur E+A → Dur C+G+D → Moll E+A → Moll C+G+D (Freischaltung 80 %/50 % wie überall).
+
+### Triaden (`src/lib/triads.js`, `src/views/Triads.jsx`)
+- **Aufgabe:** „D-Dur · 1. Umkehrung · G-H-E“ – Lage finden, die drei Töne **einzeln** von unten nach oben spielen. Enge Lage auf drei benachbarten Saiten, Bund 0–15; passt die Form in zwei Oktaven, zählen beide (der erste richtige Ton legt die Lage fest).
+- **Töne abdämpfen:** Die Tonerkennung ist einstimmig. In einer Simulation wurden ineinanderklingende Töne fast nie erkannt, abgedämpfte in allen 72 Fällen. Ob die gefragten Saiten benutzt werden, kann das Mikrofon nicht prüfen.
+- **Wertung:** Zeit bis zum dritten Ton, schnell ≤ 6 s, langsam > 15 s. Suchtöne vor dem ersten Treffer und nachklingende Töne des Dreiklangs zählen nicht als Fehler; richtig bei höchstens 1 Fehlton und ohne „Form zeigen“.
+- **Lerneinheit = Form** `<major|minor>:<Saitengruppe>:<Umkehrung>` in `progress.triads`, Grundton zufällig. Gruppen: Dur hoch (G-H-E, D-G-H) → Moll hoch → Dur tief (A-D-G, E-A-D) → Moll tief. In Drop-Stimmungen entfällt E-A-D.
+- **Formen ansehen** auf der Startseite: alle Umkehrungen einer Saitengruppe entlang des Halses, mit zugehöriger CAGED-Form (auch in der Rückmeldung).
+- Noch nicht Teil der Tagesrunde.
 
 ### Tonlauf (`src/lib/arcade.js`, `src/views/Arcade.jsx`)
 Töne laufen auf ihrer Saite – waagerecht, dicke Saite unten wie auf dem Griffbrett – von rechts auf eine Trefferlinie links zu und müssen im richtigen Moment gespielt werden (wie beim Tab-Lesen).
@@ -166,7 +175,7 @@ src/
   App.jsx              Menü, Navigation, Datenhaltung (settings + progress), Theme
   index.js             Einstieg, Service-Worker-Registrierung
   tailwind-input.css   Tailwind, Farbvariablen (dunkel/hell), Safe Area
-  views/               Daily (Tagesrunde), Training (Session + Zusammenfassung), OneNote, Challenge, Arcade, Intervals, Scales, PatternRun, Improv, Progress,
+  views/               Daily (Tagesrunde), Training (Session + Zusammenfassung), OneNote, Challenge, Arcade, Intervals, Triads, Scales, PatternRun, Improv, Progress,
                        Tuner, Diagnose, Settings, Legal (Impressum & Datenschutz)
   ui/
     common.jsx         Card, Header, Segmented, LevelMeter, MicGate (Mikrofon-Zugang)
@@ -192,6 +201,7 @@ src/
     stats.js           Übungstage, Wochenziel, Bestwerte, Meilensteine, Zusammenfassung
     arcade.js          „Tonlauf“: Tempo, Timing-Zonen, Punkte, Stufen, Tonvorrat
     intervals.js       Ausbaustufe 2: Intervall-Formen (auf/ab), Einführung, Aufgaben, Prüfung
+    triads.js          Triaden: Saitengruppen, Umkehrungen, Aufgaben, Ablauf
     scales.js          Tonarten/Skalen: Stufen, Schreibweise, Vorzeichen, Paralleltonart
     patterns.js        3NPS/2NPS-Griffmuster
     analysis.js        Ausbaustufe 3: Stufenverteilung, Skalen-Rangfolge, Klartext, Lage-Schätzung
