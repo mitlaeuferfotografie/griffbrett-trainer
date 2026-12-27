@@ -20,6 +20,7 @@ Privates Projekt, **nicht** auf der Übersichtsseite der Lern-Apps eingetragen.
 | Griffbrett waagerecht (dicke Saite unten, Punkte auf Saiten) + Querformat für Übungen | fertig (28.10.2026) |
 | CAGED-Ansicht (Tonarten → CAGED) + CAGED-Übung (Üben → CAGED) | fertig (28.10.2026), Praxistest steht aus |
 | Tagesrunde (Töne, Intervalle, CAGED in einer Session) | fertig (27.12.2026), Praxistest steht aus |
+| Hören → Spielen (Intervalle und Phrasen nach Gehör) | fertig (27.12.2026), Praxistest steht aus (v. a. Lautstärke am iPhone) |
 | Triaden auf Saitengruppen (Üben → Triaden) | fertig (27.12.2026), Praxistest steht aus |
 | **Ausbaustufe 3:** Improvisieren – Live-Stufen, Lage-Schätzung, Auswertung Tonleiter/Modus | erste Version fertig (28.10.2026), Praxistest steht aus |
 
@@ -33,9 +34,9 @@ Privates Projekt, **nicht** auf der Übersichtsseite der Lern-Apps eingetragen.
 - **Querformat:** Die Übungen (Ton finden, Ein Ton, Challenge, Intervalle, Stufen finden) zeigen quer links die Aufgabe und rechts Griffbrett und Eingabe – ideal mit dem Handy quer auf dem Notenständer. Hochformat funktioniert weiterhin.
 
 ### Start: Tagesrunde (`src/lib/daily.js`, `src/views/Daily.jsx`)
-- Ein Tipp auf **Start**, Dauer 3 / 5 / 10 Minuten (Standard 5). Drei Blöcke nacheinander: **Ton finden → Intervalle → CAGED**. Der Startknopf zeigt die Aufteilung.
-- **Zeitverteilung:** jeder Bereich mindestens 1 Minute, der Rest in 30-Sekunden-Schritten nach Zahl der fälligen Einheiten, gewichtet mit der typischen Dauer einer Aufgabe (5 / 10 / 20 s). Bei 3 Minuten also immer 1/1/1. In Drop-Stimmungen entfällt CAGED.
-- Zwischen den Blöcken 4 s Ansage, das Mikrofon läuft durch. „Zurück“ oder „Beenden“ beendet die ganze Runde. Wer auf Antippen umschaltet, behält das im nächsten Block; CAGED (nur mit Mikrofon) entfällt dann.
+- Ein Tipp auf **Start**, Dauer 3 / 5 / 10 Minuten (Standard 5). Drei Blöcke nacheinander: **Ton finden → Intervalle → CAGED**, bei **10 Minuten** dazu **Triaden** als vierter Block. Der Startknopf zeigt die Aufteilung.
+- **Zeitverteilung:** jeder Bereich mindestens 1 Minute, der Rest in 30-Sekunden-Schritten nach Zahl der fälligen Einheiten, gewichtet mit der typischen Dauer einer Aufgabe (5 / 10 / 20 / 12 s). Bei 3 Minuten also immer 1/1/1. In Drop-Stimmungen entfällt CAGED.
+- Zwischen den Blöcken 4 s Ansage, das Mikrofon läuft durch. „Zurück“ oder „Beenden“ beendet die ganze Runde. Wer auf Antippen umschaltet, behält das im nächsten Block; CAGED und Triaden (nur mit Mikrofon) entfallen dann.
 - Eine gemeinsame Auswertung am Ende; zählt als eine Session. Lernstand und Freischaltung bleiben je Bereich getrennt.
 
 ### Ton finden (Kernübung)
@@ -99,7 +100,13 @@ Ein Grundton wird auf dem Griffbrett gezeigt (mit Name und Saite), gefragt ist z
 - **Wertung:** Zeit bis zum dritten Ton, schnell ≤ 6 s, langsam > 15 s. Suchtöne vor dem ersten Treffer und nachklingende Töne des Dreiklangs zählen nicht als Fehler; richtig bei höchstens 1 Fehlton und ohne „Form zeigen“.
 - **Lerneinheit = Form** `<major|minor>:<Saitengruppe>:<Umkehrung>` in `progress.triads`, Grundton zufällig. Gruppen: Dur hoch (G-H-E, D-G-H) → Moll hoch → Dur tief (A-D-G, E-A-D) → Moll tief. In Drop-Stimmungen entfällt E-A-D.
 - **Formen ansehen** auf der Startseite: alle Umkehrungen einer Saitengruppe entlang des Halses, mit zugehöriger CAGED-Form (auch in der Rückmeldung).
-- Noch nicht Teil der Tagesrunde.
+- Teil der Tagesrunde ab 10 Minuten.
+
+### Hören → Spielen (`src/lib/hearing.js`, `src/audio/player.js`, `src/views/Hearing.jsx`)
+- **Intervalle:** Die App spielt Grundton und Zielton vor, zu sehen ist nur der Grundton (Name und Bund). Gespielt wird der Zielton in derselben Oktave, Saite egal; der Grundton darf vorher zur Orientierung gespielt werden. Zeit ab Ende des ersten Vorspielens, schnell ≤ 5 s, langsam > 12 s. Lerneinheit = Abstand in Halbtönen mit Vorzeichen in `progress.hearing`, Gruppen wie bei den Griff-Formen.
+- **Phrasen:** 3–6 Töne ab dem Grundton nachspielen (bis 4 Töne Pentatonik, danach auch Dur/Moll), höchstens 1 Fehlton. Drei richtige in Folge → ein Ton länger, Fehler → kürzer. Zählt nicht im Lernstand.
+- **Nochmal** spielt erneut vor (die Zeit läuft weiter), nach Fehlern wird die Lösung von selbst wiederholt.
+- **Klang** wird berechnet (keine Audiodateien) und läuft über den AudioContext des Mikrofons. Während des Vorspielens werden Messungen übergangen (`muted` in `MicAnswer`), sonst zählte der eigene Ton als Antwort. Grundtöne A2–G4, weil Handy-Lautsprecher Tieferes kaum wiedergeben.
 
 ### Tonlauf (`src/lib/arcade.js`, `src/views/Arcade.jsx`)
 Töne laufen auf ihrer Saite – waagerecht, dicke Saite unten wie auf dem Griffbrett – von rechts auf eine Trefferlinie links zu und müssen im richtigen Moment gespielt werden (wie beim Tab-Lesen).
@@ -175,7 +182,7 @@ src/
   App.jsx              Menü, Navigation, Datenhaltung (settings + progress), Theme
   index.js             Einstieg, Service-Worker-Registrierung
   tailwind-input.css   Tailwind, Farbvariablen (dunkel/hell), Safe Area
-  views/               Daily (Tagesrunde), Training (Session + Zusammenfassung), OneNote, Challenge, Arcade, Intervals, Triads, Scales, PatternRun, Improv, Progress,
+  views/               Daily (Tagesrunde), Training (Session + Zusammenfassung), OneNote, Challenge, Arcade, Intervals, Triads, Hearing, Scales, PatternRun, Improv, Progress,
                        Tuner, Diagnose, Settings, Legal (Impressum & Datenschutz)
   ui/
     common.jsx         Card, Header, Segmented, LevelMeter, MicGate (Mikrofon-Zugang)
@@ -188,6 +195,7 @@ src/
     fft.js             Radix-2-FFT für die Korrelation in YIN
     detector.js        Notenverfolgung: Pegelschwelle, Stabilitätsfenster, Oktavausreißer, Anschlag
     mic.js             Mikrofon, AudioContext, Messschleife, iOS-Unterbrechungen
+    player.js          Töne vorspielen (Hören → Spielen)
     synth.js           synthetische Testsignale
     selftest.js        Selbsttest (Node-Tests und Diagnose)
   lib/                 (ohne React, in Node getestet; Basis für Ausbaustufe 2 und 3)
@@ -202,6 +210,7 @@ src/
     arcade.js          „Tonlauf“: Tempo, Timing-Zonen, Punkte, Stufen, Tonvorrat
     intervals.js       Ausbaustufe 2: Intervall-Formen (auf/ab), Einführung, Aufgaben, Prüfung
     triads.js          Triaden: Saitengruppen, Umkehrungen, Aufgaben, Ablauf
+    hearing.js         Hören → Spielen: Intervalle, Phrasen, Ablauf
     scales.js          Tonarten/Skalen: Stufen, Schreibweise, Vorzeichen, Paralleltonart
     patterns.js        3NPS/2NPS-Griffmuster
     analysis.js        Ausbaustufe 3: Stufenverteilung, Skalen-Rangfolge, Klartext, Lage-Schätzung

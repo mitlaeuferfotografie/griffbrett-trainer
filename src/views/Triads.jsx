@@ -195,7 +195,8 @@ export function TriadsView({ settings, update, progress, setProgress, onBack }) 
   );
 }
 
-function TriadSession({ settings, update, progress, setProgress, onAgain, onHome }) {
+/** block: Teil der Tagesrunde (Dauer, onDone statt eigener Zusammenfassung) */
+export function TriadSession({ settings, update, progress, setProgress, onAgain, onHome, block = null }) {
   const { strings } = getTuning(settings.tuningId, settings.stringCount);
   const names = namesOf(settings);
   const units = useMemo(() => triadUnits(strings, computeTriadsUnlocked(strings, progress.triads.units, progress.triads.unlocked)), []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -213,7 +214,10 @@ function TriadSession({ settings, update, progress, setProgress, onAgain, onHome
   const [summary, setSummary] = useState(null);
   const [arm, setArm] = useState({ id: 0, shownAt: 0, guardMs: undefined });
 
-  const durationMs = settings.sessionMinutes * 60000;
+  const durationMs = block ? block.durationMs : settings.sessionMinutes * 60000;
+  const blockRef = useRef(block);
+  blockRef.current = block;
+  const quitRef = useRef(false);
   const progressRef = useRef(progress);
   progressRef.current = progress;
   const elapsedRef = useRef(0);
@@ -252,16 +256,21 @@ function TriadSession({ settings, update, progress, setProgress, onAgain, onHome
     const now = Date.now();
     const results = resultsRef.current;
     let p = addPractice(progressRef.current, now, { sec: Math.round(elapsedRef.current / 1000) });
-    if (results.length) p = { ...p, totals: { ...p.totals, sessions: p.totals.sessions + 1 } };
+    if (results.length && (!blockRef.current || blockRef.current.first)) p = { ...p, totals: { ...p.totals, sessions: p.totals.sessions + 1 } };
     const prev = p.triads.unlocked || 1;
     const nowUnlocked = computeTriadsUnlocked(strings, p.triads.units, prev);
     p = { ...p, triads: { ...p.triads, unlocked: nowUnlocked } };
     setProgress(() => p);
-    setSummary({
+    const result = {
       ...sessionSummary(results),
       improved: improvements(beforeRef.current, p.triads.units),
       unlocked: TRIAD_GROUPS.slice(prev, nowUnlocked).map((g) => g.label),
-    });
+    };
+    if (blockRef.current) {
+      blockRef.current.onDone(result, { quit: quitRef.current });
+      return;
+    }
+    setSummary(result);
     setPhase('summary');
   }, [setProgress, strings]);
 
@@ -328,11 +337,19 @@ function TriadSession({ settings, update, progress, setProgress, onAgain, onHome
     else rearm();
   };
 
+  // Zurück/Beenden: in der Tagesrunde endet damit die ganze Runde
+  const quit = () => {
+    quitRef.current = true;
+    finish();
+  };
+
   const togglePause = () => {
     if (!paused) {
       clearTimeout(timerRef.current);
       setPaused(true);
     } else {
+      // Die Pause gibt das Mikrofon frei; hier im Tipp wieder starten (iOS)
+      if (settings.micExplained && mic.status !== 'running') startMic();
       setPaused(false);
       if (feedback) nextTask();
     }
@@ -423,7 +440,7 @@ function TriadSession({ settings, update, progress, setProgress, onAgain, onHome
     <div>
       <Header
         title={fmtTime(remaining)}
-        onBack={finish}
+        onBack={quit}
         right={
           <button onClick={togglePause} aria-label={paused ? 'Weiter' : 'Pause'} className="w-12 h-12 rounded-2xl bg-slate-900 border-2 border-slate-800 flex items-center justify-center">
             {paused ? <Play className="w-6 h-6" /> : <Pause className="w-6 h-6" />}
@@ -440,7 +457,7 @@ function TriadSession({ settings, update, progress, setProgress, onAgain, onHome
             <button onClick={togglePause} className="flex-1 py-4 rounded-2xl bg-indigo-600 border-2 border-indigo-400 text-white font-black text-lg">
               Weiter
             </button>
-            <button onClick={finish} className="flex-1 py-4 rounded-2xl bg-slate-800 border-2 border-slate-700 font-bold flex items-center justify-center gap-2">
+            <button onClick={quit} className="flex-1 py-4 rounded-2xl bg-slate-800 border-2 border-slate-700 font-bold flex items-center justify-center gap-2">
               <Square className="w-4 h-4" /> Beenden
             </button>
           </div>

@@ -32,8 +32,8 @@ test('Tagesrunde: wo viel fällig ist, gibt es mehr Zeit', () => {
 test('Tagesrunde: fällige Einheiten je Bereich, CAGED nur in Standardstimmung', () => {
   const settings = { ...DEFAULT_SETTINGS };
   const empty = normalizeProgress(null);
-  assert.deepEqual(dailyLoads({ settings, progress: empty, tuning: getTuning('std-6'), now }).map((l) => [l.id, l.due]), [['notes', 0], ['intervals', 0], ['caged', 0]]);
-  assert.deepEqual(dailyLoads({ settings, progress: empty, tuning: getTuning('drop-d-6'), now }).map((l) => l.id), ['notes', 'intervals']);
+  assert.deepEqual(dailyLoads({ settings, progress: empty, tuning: getTuning('std-6'), now }).map((l) => [l.id, l.due]), [['notes', 0], ['intervals', 0], ['caged', 0], ['triads', 0]]);
+  assert.deepEqual(dailyLoads({ settings, progress: empty, tuning: getTuning('drop-d-6'), now }).map((l) => l.id), ['notes', 'intervals', 'triads']);
   const u = applyAnswer(null, { correct: true, rt: 2, now: now - 2 * DAY });
   const p = normalizeProgress({ caged: { units: { 'major:E:0': u }, unlocked: 1 } });
   assert.equal(dailyLoads({ settings, progress: p, tuning: getTuning('std-6'), now }).find((l) => l.id === 'caged').due, 1);
@@ -54,4 +54,14 @@ test('Intervalle: Wiederholung nach falschem Namen behält den Grundton', () => 
     assert.equal(t.rootMidi, first.rootMidi);
     assert.equal(t.rootString, first.rootString);
   }
+});
+
+test('Tagesrunde: Triaden erst ab 10 Minuten', () => {
+  const l = [...loads(5, 5, 5), { id: 'triads', due: 5 }];
+  assert.deepEqual(planDaily(l, 5).map((b) => b.id), ['notes', 'intervals', 'caged']);
+  const ten = planDaily(l, 10);
+  assert.deepEqual(ten.map((b) => b.id), ['notes', 'intervals', 'caged', 'triads']);
+  assert.equal(sum(ten), 600);
+  assert.ok(ten.every((b) => b.sec >= MIN_BLOCK_SEC));
+  assert.deepEqual(ten.filter((b) => b.mic).map((b) => b.id), ['caged', 'triads']);
 });

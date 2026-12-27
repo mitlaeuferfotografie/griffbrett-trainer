@@ -34,9 +34,10 @@ export function PatternRun({ settings, update, progress, setProgress, strings, n
     return () => clearInterval(id);
   }, [startAt, result]);
 
-  const rearm = () => {
+  // Innerhalb des Musters nur kurze Sperre, sonst gehen schnell gespielte Töne verloren
+  const rearm = (guardMs = 60) => {
     ids.current += 1;
-    setTask({ id: ids.current, shownAt: performance.now() });
+    setTask({ id: ids.current, shownAt: performance.now(), guardMs });
   };
 
   const onNote = (midi) => {

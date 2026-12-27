@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  Gauge, Activity, Settings, Play, BarChart3, Layers, Timer, HardDriveDownload, ArrowLeftToLine, Shapes, Music, Ellipsis, Shield, Smartphone, Sparkles, Grid3x3, Target, Triangle,
+  Gauge, Activity, Settings, Play, BarChart3, Layers, Timer, HardDriveDownload, ArrowLeftToLine, Shapes, Music, Ellipsis, Shield, Smartphone, Sparkles, Grid3x3, Target, Triangle, Ear,
 } from 'lucide-react';
 import { startMic } from './audio/mic.js';
 import { getTuning, tuningNotes } from './lib/tunings.js';
@@ -25,6 +25,7 @@ import { ScalesView } from './views/Scales.jsx';
 import { ImprovView } from './views/Improv.jsx';
 import { CagedTrainerView } from './views/CagedTrainer.jsx';
 import { TriadsView } from './views/Triads.jsx';
+import { HearingView } from './views/Hearing.jsx';
 
 // Reiter unten; alle anderen Ansichten (Übungen, Stimmgerät …) laufen ohne Reiter-Leiste
 // im Vollbild und kehren mit „Zurück“ zum Reiter zurück, von dem sie geöffnet wurden.
@@ -163,6 +164,7 @@ function Menu({ settings, update, progress, go, onExport, onSnooze }) {
             <ListRow icon={Shapes} title="Intervalle" text="Griff-Formen vom Grundton aus" onClick={() => go('intervals')} />
             <ListRow icon={Grid3x3} title="CAGED" text="Akkord in einer Form finden, Arpeggio spielen" onClick={() => go('caged')} />
             <ListRow icon={Triangle} title="Triaden" text="Dreiklänge und Umkehrungen auf drei Saiten" onClick={() => go('triads')} />
+            <ListRow icon={Ear} title="Hören → Spielen" text="Intervalle und Phrasen nach Gehör" onClick={() => go('hearing')} />
             <ListRow icon={Layers} title="Ein Ton – alle Saiten" text="Oktav-Verbindungen" onClick={() => go('onenote')} />
             <ListRow icon={ArrowLeftToLine} title="Tonlauf" text="Im richtigen Moment spielen, wird schneller" onClick={() => go('arcade')} />
             <ListRow icon={Timer} title="Challenge" text="Eine Saite auf Zeit" onClick={() => go('challenge')} />
@@ -271,6 +273,7 @@ export default function App() {
         {view === 'intervals' && <IntervalsView settings={settings} update={update} progress={progress} setProgress={setProgress} onBack={back} />}
         {view === 'caged' && <CagedTrainerView settings={settings} update={update} progress={progress} setProgress={setProgress} onBack={back} />}
         {view === 'triads' && <TriadsView settings={settings} update={update} progress={progress} setProgress={setProgress} onBack={back} />}
+        {view === 'hearing' && <HearingView settings={settings} update={update} progress={progress} setProgress={setProgress} onBack={back} />}
         {view === 'arcade' && <ArcadeView settings={settings} update={update} progress={progress} setProgress={setProgress} onBack={back} />}
         {view === 'progress' && <ProgressView settings={settings} progress={progress} />}
         {view === 'tuner' && <TunerView settings={settings} update={update} />}

@@ -20,6 +20,7 @@ import { Fretboard, MicAnswer, ProgressBar, Legend, STATUS_STYLE, STATUS_LABEL, 
 const FEEDBACK_OK_MS = 1800;
 const FEEDBACK_WRONG_MS = 3500;
 const OVERTIME_MS = 20000;
+const GUARD_NEXT_MS = 60;
 const ROLE_STYLE = {
   root: 'bg-amber-400 text-amber-950 ring-2 ring-amber-200',
   third: 'bg-emerald-500 text-emerald-950',
@@ -191,7 +192,8 @@ export function CagedSession({ settings, update, progress, setProgress, onAgain,
 
   const rearm = (shownAt) => {
     ids.current += 1;
-    setArmId((a) => ({ id: ids.current, shownAt: shownAt ?? a.shownAt }));
+    // Innerhalb des Arpeggios nur kurze Sperre, sonst gehen schnell gespielte Töne verloren
+    setArmId((a) => ({ id: ids.current, shownAt: shownAt ?? a.shownAt, guardMs: shownAt == null ? GUARD_NEXT_MS : undefined }));
   };
 
   const finish = useCallback(() => {
@@ -302,6 +304,8 @@ export function CagedSession({ settings, update, progress, setProgress, onAgain,
       clearTimeout(timerRef.current);
       setPaused(true);
     } else {
+      // Die Pause gibt das Mikrofon frei; hier im Tipp wieder starten (iOS)
+      if (settings.micExplained && mic.status !== 'running') startMic();
       setPaused(false);
       if (feedback) nextTask();
     }
@@ -451,7 +455,7 @@ export function CagedSession({ settings, update, progress, setProgress, onAgain,
                   <Card className="hidden landscape:block p-3">{board}</Card>
                   <MicAnswer
                     settings={settings}
-                    task={{ id: armId.id, shownAt: armId.shownAt }}
+                    task={armId}
                     armed={!feedback && running}
                     blockMidi={lastMidi.current}
                     onNote={onNote}

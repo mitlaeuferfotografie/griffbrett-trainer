@@ -9,7 +9,8 @@
 //   Status auf 'interrupted' und die Oberfläche bittet um einen Tipp.
 //
 // Datenschutz: Das Signal wird nur im Speicher ausgewertet, nie aufgezeichnet
-// oder übertragen. Der Analyser ist nicht mit den Lautsprechern verbunden.
+// oder übertragen. Der Analyser ist nicht mit den Lautsprechern verbunden
+// (player.js spielt nur selbst berechnete Töne ab).
 import { createPitchDetector } from './pitch.js';
 
 export const BUFFER_SIZE = 4096;
@@ -40,6 +41,11 @@ let running = false;
 function setState(patch) {
   state = { ...state, ...patch };
   statusListeners.forEach((fn) => fn(state));
+}
+
+/** AudioContext des Mikrofons, auch zum Vorspielen genutzt (player.js). */
+export function getAudioContext() {
+  return ctx;
 }
 
 export function getMicState() {

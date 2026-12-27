@@ -3,6 +3,7 @@ import { Pause, Play, Square, Check, X, Mic, Hand, Eye, TrendingUp, Award, Unloc
 import { pcName, noteName } from '../lib/notes.js';
 import { getTuning } from '../lib/tunings.js';
 import { stringName } from '../lib/fretboard.js';
+import { startMic } from '../audio/mic.js';
 import { applyAnswer, status, FAST_SEC } from '../lib/srs.js';
 import { buildGroups, computeUnlocked, activePositions, groupLabel, allPositions } from '../lib/curriculum.js';
 import { createSession, pickTask, advanceSession, judge, validFrets } from '../lib/session.js';
@@ -217,6 +218,8 @@ export function TrainingView({ settings, update, progress, setProgress, onDone, 
       clearTimeout(timerRef.current);
       setPaused(true);
     } else {
+      // Die Pause gibt das Mikrofon frei; hier im Tipp wieder starten (iOS)
+      if (inputMode === 'mic' && settings.micExplained && mic.status !== 'running') startMic();
       setPaused(false);
       if (feedback) nextTask();
     }

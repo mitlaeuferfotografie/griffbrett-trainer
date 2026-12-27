@@ -416,6 +416,8 @@ export function IntervalSession({ settings, update, progress, setProgress, onAga
       clearTimeout(timerRef.current);
       setPaused(true);
     } else {
+      // Die Pause gibt das Mikrofon frei; hier im Tipp wieder starten (iOS)
+      if (inputMode === 'mic' && settings.micExplained && mic.status !== 'running') startMic();
       setPaused(false);
       if (feedback) nextTask();
     }

@@ -1,4 +1,4 @@
-// Tagesrunde: Blöcke „Ton finden“ → Intervalle → CAGED ohne Zwischenstopp, gemeinsame Auswertung.
+// Tagesrunde: Blöcke „Ton finden“ → Intervalle → CAGED (→ Triaden ab 10 Minuten) ohne Zwischenstopp, gemeinsame Auswertung.
 // Die Übungen laufen unverändert, bekommen aber über `block` ihre Dauer und melden sich mit onDone zurück.
 import React, { useState, useEffect, useMemo } from 'react';
 import { Play, Unlock } from 'lucide-react';
@@ -12,13 +12,15 @@ import { Ring } from '../ui/board.jsx';
 import { TrainingView } from './Training.jsx';
 import { IntervalSession } from './Intervals.jsx';
 import { CagedSession } from './CagedTrainer.jsx';
+import { TriadSession } from './Triads.jsx';
 
 const BETWEEN_MS = 4000;
-const SESSIONS = { notes: TrainingView, intervals: IntervalSession, caged: CagedSession };
+const SESSIONS = { notes: TrainingView, intervals: IntervalSession, caged: CagedSession, triads: TriadSession };
 const INTRO = {
   notes: 'Den genannten Ton auf der genannten Saite spielen.',
   intervals: 'Vom gezeigten Grundton aus das Intervall spielen.',
   caged: 'Die Lage der Form finden und das Arpeggio spielen.',
+  triads: 'Die drei Töne einzeln von unten nach oben, jeden abdämpfen.',
 };
 
 export function DailyView({ settings, update, progress, setProgress, onAgain, onMenu }) {
@@ -52,8 +54,8 @@ export function DailyView({ settings, update, progress, setProgress, onAgain, on
     if (mode) setInputMode(mode);
     window.scrollTo(0, 0);
     let next = index + 1;
-    // CAGED braucht das Mikrofon
-    if (mode === 'tap' && plan[next]?.id === 'caged') next += 1;
+    // CAGED und Triaden brauchen das Mikrofon
+    while (mode === 'tap' && plan[next]?.mic) next += 1;
     if (quit || next >= plan.length) {
       setPhase('summary');
       return;

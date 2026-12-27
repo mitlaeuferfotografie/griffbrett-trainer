@@ -228,12 +228,15 @@ export function fmtTime(ms) {
 
 /**
  * Hört auf den nächsten Ton für `task` (mit task.id und task.shownAt = performance.now()).
- * Schutz vor Fehlauslösung: 250 ms Sperrzeit nach Aufgabenwechsel; ein noch klingender
+ * Schutz vor Fehlauslösung: 250 ms Sperrzeit nach Aufgabenwechsel (task.guardMs ändert das; ein Ton in der
+ * Sperrzeit geht verloren, daher innerhalb von Tonfolgen kurz halten); ein noch klingender
  * vorheriger Ton (blockMidi) zählt erst nach einem neuen Anschlag. Mit isCorrect(midi)
  * zählt ein richtiger Ton sofort, ein falscher erst nach 0,3 s stabilem Klang – Slides,
  * Rutsch- und Nebengeräusche werden so nicht als Fehler gewertet (src/audio/answer.js).
+ * muted: Die App spielt selbst; Messungen werden ganz übergangen, damit der Lautsprecher weder als
+ * Antwort zählt noch den Spitzenpegel anhebt (sonst gälte die Gitarre danach als zu leise).
  */
-export function MicAnswer({ settings, task, armed, blockMidi, onNote, isCorrect }) {
+export function MicAnswer({ settings, task, armed, blockMidi, onNote, isCorrect, muted = false }) {
   // Antwort-Profil: Raumgeräusche und mitschwingende Saiten lösen keine Antwort aus
   const tracker = useTracker(settings, TRACKER_ANSWER);
   const gate = useMemo(() => createAnswerGate(), []);
@@ -241,7 +244,17 @@ export function MicAnswer({ settings, task, armed, blockMidi, onNote, isCorrect 
   const [db, setDb] = useState(-120);
   const tick = useRef(0);
 
+  const wasMuted = useRef(false);
+
   useMicFrames((frame) => {
+    if (muted) {
+      wasMuted.current = true;
+      return;
+    }
+    if (wasMuted.current) {
+      wasMuted.current = false;
+      tracker.reset();
+    }
     const u = tracker.update(frame);
     if (++tick.current % 4 === 0) setDb(u.db);
     if (!task || !armed) return;
