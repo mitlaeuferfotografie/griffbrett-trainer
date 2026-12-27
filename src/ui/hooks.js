@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { getMicState, subscribeStatus, subscribeFrames } from '../audio/mic.js';
-import { createNoteTracker } from '../audio/detector.js';
+import { createNoteTracker, createPhraseTracker } from '../audio/detector.js';
 
 // ==========================================
 // HOOKS
@@ -44,7 +44,17 @@ export function useWakeLock(active) {
   }, [active]);
 }
 
-/** Notenverfolgung; profile z. B. TRACKER_FAST für schnelles Spiel (Improvisieren). */
+/** Notenverfolgung für freies Spiel (Improvisieren), mit setFastMode(true) nutzen. */
+export function usePhraseTracker(settings, strings) {
+  const lowest = strings[0];
+  const highest = strings[strings.length - 1] + 24;
+  return useMemo(
+    () => createPhraseTracker({ a4: settings.a4, minDb: settings.minDb, lowest, highest }),
+    [settings.a4, settings.minDb, lowest, highest],
+  );
+}
+
+/** Notenverfolgung für Übungen; profile z. B. TRACKER_ANSWER. */
 export function useTracker(settings, profile = null) {
   return useMemo(
     () => createNoteTracker({ ...(profile || {}), a4: settings.a4, minDb: settings.minDb }),

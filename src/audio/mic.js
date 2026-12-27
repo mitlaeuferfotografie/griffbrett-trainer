@@ -16,7 +16,21 @@ import { createPitchDetector } from './pitch.js';
 export const BUFFER_SIZE = 4096;
 // Schneller Modus (Improvisieren): halb so langes Messfenster (≈ 43 ms statt 85 ms),
 // damit schnelle Läufe und Riffs mitkommen. Erkennt laut Selbsttest weiterhin ab 55 Hz.
+// Gemessen wird dabei in festem Abstand: Zeichnet das iPhone langsamer (Stromsparmodus: 30 Bilder
+// pro Sekunde), werden die ausgelassenen Fenster aus dem längeren Analyser-Puffer nachgeholt.
 export const FAST_BUFFER_SIZE = 2048;
+export const FAST_HOP_MS = 16;
+const FAST_MAX_WINDOWS = 4;
+const ANALYSER_SIZE = 8192;
+
+/** Welche Messfenster sind fällig? Rückgabe: { ends: [ms vor jetzt], last } (last = Zeit des jüngsten Fensters) */
+export function dueWindows(last, now, hop = FAST_HOP_MS, max = FAST_MAX_WINDOWS) {
+  const n = Math.floor((now - last) / hop);
+  if (n < 1) return { ends: [], last };
+  // Nach einer längeren Pause (oder beim ersten Mal) nicht alles nachholen
+  if (n > max) return { ends: Array.from({ length: max }, (_, i) => (max - 1 - i) * hop), last: now };
+  return { ends: Array.from({ length: n }, (_, i) => now - (last + (i + 1) * hop)), last: last + n * hop };
+}
 
 let state = { status: 'idle', error: null, sampleRate: null };
 const statusListeners = new Set();
@@ -30,11 +44,41 @@ let buffer = null;
 let detector = null;
 let fastDetector = null;
 let fastMode = false;
+let lastWindow = 0;
+let clickFilter = false;
+let filters = [];
 
 /** Schnellen Modus ein-/ausschalten (gilt bis zum Ausschalten oder stopMic). */
 export function setFastMode(on) {
   fastMode = !!on;
 }
+
+/** Hohe Metronom-Klicks (clicks.js) vor der Erkennung wegfiltern. */
+export function setClickFilter(on) {
+  if (clickFilter === !!on) return;
+  clickFilter = !!on;
+  if (source && analyser) connectSource();
+}
+
+function connectSource() {
+  source.disconnect();
+  filters.forEach((f) => f.disconnect());
+  filters = [];
+  let node = source;
+  if (clickFilter) {
+    // 3 × 12 dB pro Oktave ab 2,2 kHz: Klick (≥ 5 kHz) ca. 40 dB leiser, Grundtöne bis 1,3 kHz bleiben
+    for (let i = 0; i < 3; i++) {
+      const f = ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.value = 2200;
+      node.connect(f);
+      filters.push(f);
+      node = f;
+    }
+  }
+  node.connect(analyser);
+}
+
 let raf = 0;
 let running = false;
 
@@ -70,10 +114,19 @@ function trackAlive() {
 function loop() {
   if (!running) return;
   analyser.getFloatTimeDomainData(buffer);
-  const t0 = performance.now();
-  const r = (fastMode && fastDetector ? fastDetector : detector).detect(buffer);
-  const frame = { time: t0, freq: r.freq, clarity: r.clarity, rms: r.rms, computeMs: performance.now() - t0 };
-  frameListeners.forEach((fn) => fn(frame));
+  const now = performance.now();
+  const measure = (det, agoMs) => {
+    const t0 = performance.now();
+    const end = buffer.length - Math.round((agoMs / 1000) * ctx.sampleRate);
+    const r = det.detect(buffer.subarray(Math.max(0, end - det.bufferSize), end));
+    const frame = { time: now - agoMs, freq: r.freq, clarity: r.clarity, rms: r.rms, computeMs: performance.now() - t0 };
+    frameListeners.forEach((fn) => fn(frame));
+  };
+  if (fastMode && fastDetector) {
+    const due = dueWindows(lastWindow, now);
+    lastWindow = due.last;
+    due.ends.forEach((ago) => measure(fastDetector, ago));
+  } else measure(detector, 0);
   raf = requestAnimationFrame(loop);
 }
 
@@ -134,10 +187,10 @@ export async function startMic() {
     if (!source) {
       source = ctx.createMediaStreamSource(stream);
       analyser = ctx.createAnalyser();
-      analyser.fftSize = BUFFER_SIZE;
+      analyser.fftSize = ANALYSER_SIZE;
       analyser.smoothingTimeConstant = 0;
-      source.connect(analyser);
-      buffer = new Float32Array(BUFFER_SIZE);
+      buffer = new Float32Array(ANALYSER_SIZE);
+      connectSource();
     }
     if (!detector || detector.sampleRate !== ctx.sampleRate) {
       detector = createPitchDetector({ sampleRate: ctx.sampleRate, bufferSize: BUFFER_SIZE });
@@ -159,6 +212,7 @@ export async function startMic() {
 /** Mikrofon freigeben (orangener Punkt in iOS verschwindet). */
 export function stopMic() {
   fastMode = false;
+  clickFilter = false;
   stopLoop();
   stream?.getTracks().forEach((t) => t.stop());
   stream = null;

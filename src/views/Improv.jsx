@@ -10,8 +10,7 @@ import { degreeLabel, getScale } from '../lib/scales.js';
 import { describePlaying, degreeWeights, shares, guessRoot, estimatePath, POSITION_PREFS } from '../lib/analysis.js';
 import { addPractice, fmtSec } from '../lib/stats.js';
 import { startMic, setFastMode } from '../audio/mic.js';
-import { TRACKER_FAST } from '../audio/detector.js';
-import { useMicFrames, useTracker, useMicStatus } from '../ui/hooks.js';
+import { useMicFrames, usePhraseTracker } from '../ui/hooks.js';
 import { Card, Header, MicGate, Split, SelectField, Segmented, namesOf } from '../ui/common.jsx';
 import { Fretboard, fmtTime } from '../ui/board.jsx';
 
@@ -40,15 +39,11 @@ export function ImprovView({ settings, update, setProgress, onBack }) {
   const tuning = getTuning(settings.tuningId, settings.stringCount);
   const strings = tuning.strings;
   const names = namesOf(settings);
-  const mic = useMicStatus();
-  // Erkennung: 'fast' (kurzes Messfenster, für Läufe) oder 'normal' (ruhiger, weniger Fehltöne)
-  const detectMode = settings.improvDetect || 'fast';
-  const fast = detectMode === 'fast';
-  const tracker = useTracker(settings, fast ? TRACKER_FAST : null);
+  const tracker = usePhraseTracker(settings, strings);
   useEffect(() => {
-    setFastMode(fast);
+    setFastMode(true);
     return () => setFastMode(false);
-  }, [fast]);
+  }, []);
   const [rootChoice, setRootChoice] = useState(settings.improvRoot ?? 'auto');
   const posPref = settings.improvPosition || 'auto';
   const posPrefRef = useRef(posPref);
@@ -70,9 +65,13 @@ export function ImprovView({ settings, update, setProgress, onBack }) {
 
   useMicFrames((frame) => {
     const u = tracker.update(frame);
-    if (phase !== 'live' || !u.event) return;
+    if (phase !== 'live') return;
+    // Klangdauer des letzten Tons mitführen (Gewicht in der Auswertung)
+    const cur = eventsRef.current[eventsRef.current.length - 1];
+    if (cur && !u.event && u.sounding === cur.midi) cur.end = frame.time;
+    if (!u.event) return;
     const midi = u.event.midi;
-    const ev = { midi, time: frame.time };
+    const ev = { midi, time: frame.time, end: frame.time };
     eventsRef.current = [...eventsRef.current, ev];
     trailRef.current = estimateTrail(eventsRef.current, posPrefRef.current);
     if (startAt == null) setStartAt(frame.time);
@@ -101,7 +100,7 @@ export function ImprovView({ settings, update, setProgress, onBack }) {
 
   const begin = () => {
     if (settings.micExplained) startMic();
-    setFastMode(fast);
+    setFastMode(true);
     tracker.reset();
     eventsRef.current = [];
     trailRef.current = [];
@@ -140,18 +139,6 @@ export function ImprovView({ settings, update, setProgress, onBack }) {
             Einstimmig spielen (keine Akkorde). Begleitung nur über Kopfhörer – sonst hört das Mikrofon sie mit.
           </p>
         </Card>
-        <div className="mb-3">
-          <p className="text-[11px] uppercase tracking-widest text-slate-400 font-bold mb-1">Erkennung</p>
-          <Segmented
-            options={[
-              { value: 'fast', label: 'Schnell (Läufe)' },
-              { value: 'normal', label: 'Genau' },
-            ]}
-            value={detectMode}
-            onChange={(v) => update({ improvDetect: v })}
-          />
-          <p className="text-xs text-slate-500 mt-1">„Schnell“ kommt bei Läufen und Riffs mit, reagiert aber empfindlicher. „Genau“ meldet weniger Fehltöne, verpasst bei sehr schnellem Spiel einzelne Töne.</p>
-        </div>
         <div className="mb-3">
           <p className="text-[11px] uppercase tracking-widest text-slate-400 font-bold mb-1">Lage auf dem Griffbrett</p>
           <Segmented options={posOptions} value={posPref} onChange={choosePosition} />

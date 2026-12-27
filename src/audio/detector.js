@@ -26,25 +26,6 @@ export const TRACKER_DEFAULTS = {
 };
 
 /**
- * Schnelles Profil (Improvisieren, schnelle Läufe/Riffs, auch verzerrt): kürzeres
- * Stabilitätsfenster (2 Messungen), etwas mehr Toleranz und niedrigere Klarheitsschwelle
- * (Verzerrung macht die Tonhöhe „unsauberer“). Zusammen mit dem kurzen Messfenster
- * (mic.js, FAST_BUFFER_SIZE) ≈ 60–80 ms bis zur Erkennung statt ≈ 150 ms.
- */
-export const TRACKER_FAST = {
-  stableFrames: 3,
-  toleranceCents: 50,
-  minClarity: 0.8,
-  releaseFrames: 6,
-  onsetDb: 9,
-  onsetRefractoryMs: 200,
-  // gegen Doppelmeldungen beim Anschlag (v. a. mit Verzerrung)
-  minRepeatMs: 150,
-  // gegen Hintergrundgeräusche: Ton muss 12 dB über dem gemessenen Raumpegel liegen
-  adaptiveFloorDb: 12,
-};
-
-/**
  * Profil für Übungen mit richtig/falsch (Ton finden, Tonlauf …): mitschwingende Leersaiten und
  * Raumgeräusche sollen keine Antwort auslösen. Ein Ton muss 12 dB über dem Raumpegel liegen und
  * darf höchstens 20 dB leiser sein als der zuletzt gespielte (Spitzenpegel klingt ca. 3 dB/s ab).
@@ -172,4 +153,76 @@ export function createNoteTracker(options = {}) {
     setMinDb: (v) => { o.minDb = v; },
     get options() { return { ...o, a4 }; },
   };
+}
+
+/** Notenverfolgung für freies Spiel (Improvisieren): Werte für Messungen im festen Abstand von ca. 16,7 ms. */
+export const TRACKER_PHRASE = {
+  minDb: -75,
+  minClarity: 0.8,
+  stableFrames: 3,
+  steadyCents: 24, // so ruhig muss die Tonhöhe stehen; Bendings und Slides ziehen darüber hinweg
+  holdCents: 65, // so weit darf ein klingender Ton schwanken (Vibrato), ohne als neuer zu gelten
+  floorDb: 12, // Abstand zum Raumpegel
+  peakRelDb: 26, // höchstens so viel leiser als das zuletzt Gespielte
+  weakRelDb: 15, // darunter gilt ein Ton als schwach und muss länger ruhig stehen
+  weakFrames: 7,
+  gapFrames: 5, // so lange darf ein Ton aussetzen, ohne als beendet zu gelten
+  lowest: 28, // tiefste Leersaite (MIDI); alles darunter ist Brummen
+  highest: 90,
+};
+
+/**
+ * update(frame) → { event, sounding }
+ *   event = { type: 'note', midi, midiFloat, time } einmal pro neuem Ton
+ *   sounding = MIDI des gerade klingenden Tons oder null (für die Dauer)
+ */
+export function createPhraseTracker(options = {}) {
+  const o = { ...TRACKER_PHRASE, ...options };
+  let a4 = o.a4 ?? 440;
+  let history = [];
+  let current = null;
+  let gap = 0;
+  let floor = -90;
+  let peak = -120;
+
+  function reset() {
+    history = [];
+    current = null;
+    gap = 0;
+    peak = -120;
+  }
+
+  function update(frame) {
+    const db = rmsToDb(frame.rms);
+    floor = db < floor ? db : floor + 0.025;
+    const m = frame.freq == null ? null : freqToMidi(frame.freq, a4);
+    const ok =
+      m != null && frame.clarity >= o.minClarity && db >= o.minDb && db >= floor + o.floorDb && db >= peak - o.peakRelDb &&
+      m >= o.lowest - 0.7 && m <= o.highest + 0.7;
+    // Bezugspegel nur aus echten Tönen, klingt mit ca. 1 dB/s ab (Pausen bleiben geschützt)
+    peak = ok ? Math.max(db, peak - 0.017) : peak - 0.017;
+    if (!ok) {
+      history = [];
+      if (++gap >= o.gapFrames) current = null;
+      return { event: null, sounding: current };
+    }
+    gap = 0;
+    if (current != null && Math.abs(m - current) <= o.holdCents / 100) {
+      history = [];
+      return { event: null, sounding: current };
+    }
+    history.push(m);
+    const need = db < peak - o.weakRelDb ? o.weakFrames : o.stableFrames;
+    if (history.length > need) history.splice(0, history.length - need);
+    if (history.length < need) return { event: null, sounding: current };
+    const med = median(history);
+    if (!history.every((x) => Math.abs(x - med) <= o.steadyCents / 100)) return { event: null, sounding: current };
+    const midi = Math.round(med);
+    history = [];
+    if (midi === current) return { event: null, sounding: current };
+    current = midi;
+    return { event: { type: 'note', midi, midiFloat: med, time: frame.time }, sounding: current };
+  }
+
+  return { update, reset, get options() { return { ...o, a4 }; } };
 }

@@ -49,15 +49,22 @@ const DEGREE_DATIVE = {
 };
 
 /**
- * Gewichtete Stufenverteilung. events: [{ midi, time (ms) }] in zeitlicher Folge.
- * Gewicht = Dauer bis zum nächsten Ton (0,15 … 1,5 s) – lange Töne zählen mehr als Durchgänge.
+ * Gewichtete Stufenverteilung. events: [{ midi, time (ms), end? (ms) }] in zeitlicher Folge.
+ * Gewicht = Klangdauer, lange Töne zählen mehr als Durchgänge. Mit `end` (gemessenes Ende, 0,05 … 3 s;
+ * Wiederholungen desselben Tons laufen als ein langer Ton), sonst bis zum nächsten Ton (0,15 … 1,5 s).
  */
 export function degreeWeights(events, rootPc) {
   const w = new Array(12).fill(0);
   events.forEach((e, i) => {
     const next = events[i + 1];
-    const dur = next ? (next.time - e.time) / 1000 : 0.6;
-    const weight = Math.max(0.15, Math.min(1.5, dur));
+    let weight;
+    if (e.end != null) {
+      const end = next ? Math.min(e.end, next.time) : e.end;
+      weight = Math.max(0.05, Math.min(3, (end - e.time) / 1000));
+    } else {
+      const dur = next ? (next.time - e.time) / 1000 : 0.6;
+      weight = Math.max(0.15, Math.min(1.5, dur));
+    }
     w[(((pitchClass(e.midi) - rootPc) % 12) + 12) % 12] += weight;
   });
   return w;

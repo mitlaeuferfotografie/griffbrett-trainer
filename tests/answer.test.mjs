@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createAnswerGate, WRONG_HOLD_MS } from '../src/audio/answer.js';
-import { createNoteTracker, TRACKER_FAST } from '../src/audio/detector.js';
+import { createNoteTracker, TRACKER_ANSWER } from '../src/audio/detector.js';
 import { createPitchDetector } from '../src/audio/pitch.js';
 import { WAVEFORMS, synthesize, noise } from '../src/audio/synth.js';
 import { midiToFreq } from '../src/lib/notes.js';
@@ -78,7 +78,7 @@ test('Schnelles Profil: verzerrte Sechzehntel-Läufe (~110 ms pro Ton) werden vo
     off += p.length;
   }
   const det = createPitchDetector({ sampleRate, bufferSize: 2048 });
-  const tr = createNoteTracker(TRACKER_FAST);
+  const tr = createNoteTracker(TRACKER_ANSWER);
   const events = [];
   for (let end = 2048; end <= total; end += 800) {
     const r = det.detect(audio.subarray(end - 2048, end));

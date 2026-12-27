@@ -26,6 +26,8 @@ Private Gitarren-App für einen erwachsenen, ausgebildeten Musiker (E-Gitarre, s
 - iOS: `startMic()` nur direkt aus einem Klick-Handler aufrufen (AudioContext + resume synchron). Nach Bildschirmsperre/App-Wechsel → Status `interrupted` und Button „Fortsetzen“. Mikrofon beim Verlassen der Ansicht freigeben (`stopMic`).
 - `MicAnswer` verwirft Töne in der Sperrzeit nach einer neuen Aufgabe (250 ms) endgültig. Innerhalb von Tonfolgen deshalb `guardMs` klein setzen (60), nach dem Vorspielen 0.
 - Die Pause-Ansicht baut `MicGate` ab und gibt so das Mikrofon frei: beim Weitermachen im Klick-Handler wieder `startMic()` aufrufen.
+- Improvisieren nutzt `createPhraseTracker` (detector.js), Übungen `TRACKER_ANSWER`. Schneller Modus (`setFastMode`) misst alle 16 ms unabhängig vom Bildaufbau. Änderungen am Prüfstand messen (`src/audio/simulate.js`, `tests/phrase.test.mjs`), nicht nach Gefühl.
+- Töne der App während offenem Mikrofon: Vorspielen → `muted`; Metronom-Klick ≥ 5 kHz mit `setClickFilter`.
 - Jede Änderung an pitch.js/detector.js: `npm test` laufen lassen (Selbsttest 55–1320 Hz, 6 Wellenformen, 44,1/48 kHz, Audiostrom-Test). Bei neuen Problemen vom echten Gerät einen passenden synthetischen Test ergänzen.
 
 ## Lernlogik (Grenzwerte als Konstanten)
@@ -39,7 +41,7 @@ Private Gitarren-App für einen erwachsenen, ausgebildeten Musiker (E-Gitarre, s
 - `triads.js` + `views/Triads.jsx`: Lerneinheit `<major|minor>:<GHE|DGH|ADG|EAD>:<0|1|2>` (nie ändern) in `progress.triads`, Grundton zufällig, `TRIAD_FAST_SEC` 6 / `TRIAD_SLOW_SEC` 15 bis zum dritten Ton, ≤ 1 Fehlton. Ablauf in `stepTriad`. Erkennung ist einstimmig: Töne müssen abgedämpft werden (Hinweis in der App stehen lassen). `guardMs` in der `MicAnswer`-Aufgabe verkürzt die Sperrzeit zwischen den Tönen.
 - `hearing.js` + `views/Hearing.jsx`: Lerneinheit `"<halbtöne>"` mit Vorzeichen (nie ändern) in `progress.hearing.units`; Phrasen nur mit Längenanpassung (`progress.hearing.phrase`), ohne Lernstand. Vorspielen mit `audio/player.js` über den Mikrofon-AudioContext; dabei immer `muted` an `MicAnswer` geben.
 - `scales.js`: Schreibweise über Stammton + Stufennummer (nie über Tonklassen raten); bei schwarzen Grundtönen weniger Vorzeichen gewinnt. „Stufen finden“ (Tonarten) zählt nicht im Lernstand.
-- `patterns.js`: 3NPS/2NPS-Muster = aufeinanderfolgende Skalentöne, n pro Saite, Muster k startet mit Stufe k auf der tiefsten Saite (tiefste Lage, bei negativem Bund eine Oktave höher). „Muster spielen“ zählt nicht im Lernstand, Bestzeit in `bests.patterns`.
+- `patterns.js`: 3NPS/2NPS-Muster = aufeinanderfolgende Skalentöne, n pro Saite, Muster k startet mit Stufe k auf der tiefsten Saite (tiefste Lage, bei negativem Bund eine Oktave höher). „Muster spielen“ zählt nicht im Lernstand, Bestzeit in `bests.patterns`, Höchsttempo mit Metronom in `bests.patternTempo` (`metronome.js`: bewertet Gleichmäßigkeit, nie absolute Verzögerung).
 - `analysis.js` (Ausbaustufe 3): Gewichtung nach Tondauer, Rangfolge nach Abdeckung (Gleichstand → weniger ungenutzte Stufen), Klartext-Sätze grammatisch korrekt (Dativ-Tabelle). Improvisieren zählt nicht im Lernstand.
 - Challenge und „Tonlauf“ (intern `arcade`) zählen nicht im Lernstand (Zeitdruck), nur als Übungszeit. „Ein Ton – alle Saiten“ zählt normal.
 - `arcade.js`: Fallzeit 6 s → ca. 1,5 s über 10 Stufen, +1 Stufe je 8 Treffer, −1 nach 2 verpassten in Folge, Zonen 0,6/0,85/1,15, 5 Leben.

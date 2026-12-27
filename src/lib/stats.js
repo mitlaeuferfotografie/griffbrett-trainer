@@ -13,7 +13,7 @@ export const DEFAULT_PROGRESS = {
   units: {},
   days: {}, // 'YYYY-MM-DD' → { sec, answers, correct }
   totals: { sessions: 0, answers: 0, correct: 0, sec: 0 },
-  bests: { run: 0, sitzt: 0, rtByString: {}, challenge: {}, arcade: {}, patterns: {} },
+  bests: { run: 0, sitzt: 0, rtByString: {}, challenge: {}, arcade: {}, patterns: {}, patternTempo: {} },
   intervals: { units: {}, unlocked: {}, names: {} }, // Ausbaustufe 2: Formen-Lernstand, freie Gruppen je Stimmung
   caged: { units: {}, unlocked: 1 }, // CAGED-Übung: Form × Grundton, freie Gruppen
   triads: { units: {}, unlocked: 1 }, // Triaden: Form (Tongeschlecht × Saitengruppe × Umkehrung), freie Gruppen
@@ -34,7 +34,7 @@ export function normalizeProgress(p) {
     caged: { units: { ...(p?.caged?.units || {}) }, unlocked: p?.caged?.unlocked || 1 },
     triads: { units: { ...(p?.triads?.units || {}) }, unlocked: p?.triads?.unlocked || 1 },
     hearing: { units: { ...(p?.hearing?.units || {}) }, unlocked: p?.hearing?.unlocked || 1, phrase: { ...d.hearing.phrase, ...(p?.hearing?.phrase || {}) } },
-    bests: { ...d.bests, ...(p?.bests || {}), rtByString: { ...(p?.bests?.rtByString || {}) }, challenge: { ...(p?.bests?.challenge || {}) }, arcade: { ...(p?.bests?.arcade || {}) }, patterns: { ...(p?.bests?.patterns || {}) } },
+    bests: { ...d.bests, ...(p?.bests || {}), rtByString: { ...(p?.bests?.rtByString || {}) }, challenge: { ...(p?.bests?.challenge || {}) }, arcade: { ...(p?.bests?.arcade || {}) }, patterns: { ...(p?.bests?.patterns || {}) }, patternTempo: { ...(p?.bests?.patternTempo || {}) } },
   };
 }
 

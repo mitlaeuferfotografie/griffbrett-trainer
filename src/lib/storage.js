@@ -26,8 +26,11 @@ export const DEFAULT_SETTINGS = {
   scaleRoot: 7, // Tonarten: zuletzt gewählter Grundton (Tonklasse, 7 = G)
   scaleId: 'major', // Tonarten: zuletzt gewählte Skala
   scalePattern: 'all', // Tonarten: 'all' (ganzes Griffbrett) | 3 (3NPS) | 2 (2NPS)
+  metroOn: false, // Muster spielen: Metronom
+  metroBpm: 60,
+  metroSub: 2, // Töne pro Schlag (1–4)
+  metroSound: true, // Klick hörbar (sonst nur Anzeige)
   improvRoot: 'auto', // Improvisieren: 'auto' oder Tonklasse
-  improvDetect: 'fast', // Improvisieren: Erkennung 'fast' | 'normal'
   improvPosition: 'auto', // Improvisieren: bevorzugte Lage 'auto' | 'low' | 'mid' | 'high'
   cagedRoot: 0, // CAGED: Grundton (Tonklasse)
   cagedQuality: 'major', // CAGED: 'major' | 'minor'
@@ -48,6 +51,7 @@ export function mergeSettings(stored = {}) {
   // Rev 2: Schalter intervalNameQuiz → Auswahl intervalNameMode
   if ((stored.settingsRev || 0) < 2 && stored.intervalNameQuiz === false) s.intervalNameMode = 'off';
   delete s.intervalNameQuiz;
+  delete s.improvDetect; // Auswahl „Schnell/Genau“ entfallen (27.12.2026)
   s.settingsRev = DEFAULT_SETTINGS.settingsRev;
   return s;
 }
