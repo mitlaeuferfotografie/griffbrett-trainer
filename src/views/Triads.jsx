@@ -16,7 +16,7 @@ import {
 import { startMic } from '../audio/mic.js';
 import { useMicStatus } from '../ui/hooks.js';
 import { Card, Header, MicGate, Split, Segmented, SelectField, namesOf } from '../ui/common.jsx';
-import { Fretboard, MicAnswer, ProgressBar, Legend, STATUS_STYLE, STATUS_LABEL, fmtTime } from '../ui/board.jsx';
+import { Fretboard, MicAnswer, ProgressBar, Legend, STATUS_STYLE, STATUS_LABEL, fmtTime, improvedProps, improvedMap } from '../ui/board.jsx';
 
 const FEEDBACK_OK_MS = 1800;
 const FEEDBACK_WRONG_MS = 3500;
@@ -51,8 +51,9 @@ function TriadMap({ strings, units, unlocked, names, highlight }) {
                 return (
                   <span
                     key={key}
+                    style={improvedProps(highlight?.get(key)).style}
                     className={`flex-1 min-w-0 h-8 rounded-lg text-xs font-bold flex items-center justify-center ${STATUS_STYLE[status(units[key])]} ${
-                      highlight && highlight.has(key) ? 'improved' : ''
+                      improvedProps(highlight?.get(key)).className
                     }`}
                   >
                     {inv.id ? `${inv.id}. Umk.` : 'Grundst.'}
@@ -357,7 +358,7 @@ export function TriadSession({ settings, update, progress, setProgress, onAgain,
 
   if (phase === 'summary') {
     return (
-      <div>
+      <div className="reveal">
         <Header title="Session beendet" />
         <div className="grid grid-cols-3 gap-2 mb-4">
           {[
@@ -394,7 +395,7 @@ export function TriadSession({ settings, update, progress, setProgress, onAgain,
             units={progress.triads.units}
             unlocked={computeTriadsUnlocked(strings, progress.triads.units, progress.triads.unlocked)}
             names={names}
-            highlight={new Set(summary.improved.map((i) => i.key))}
+            highlight={improvedMap(summary.improved)}
           />
         </Card>
         <div className="flex gap-3">
@@ -425,6 +426,7 @@ export function TriadSession({ settings, update, progress, setProgress, onAgain,
       names={names}
       withOpen
       size="md"
+      pop
       cell={(s, f) => {
         const i = option.notes.findIndex((n) => n.string === s && n.fret === f);
         if (i < 0) return null;

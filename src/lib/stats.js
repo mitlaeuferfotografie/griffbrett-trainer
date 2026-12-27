@@ -17,7 +17,7 @@ export const DEFAULT_PROGRESS = {
   intervals: { units: {}, unlocked: {}, names: {} }, // Ausbaustufe 2: Formen-Lernstand, freie Gruppen je Stimmung
   caged: { units: {}, unlocked: 1 }, // CAGED-Übung: Form × Grundton, freie Gruppen
   triads: { units: {}, unlocked: 1 }, // Triaden: Form (Tongeschlecht × Saitengruppe × Umkehrung), freie Gruppen
-  hearing: { units: {}, unlocked: 1, phrase: { len: 3, streak: 0, best: 0 } }, // Hören → Spielen: Abstände, freie Gruppen, Phrasenlänge
+  hearing: { units: {}, unlocked: 1, phrase: { len: 3, streak: 0, best: 0 } }, // Nachspielen: Abstände, freie Gruppen, Phrasenlänge
   milestones: {}, // id → { day, label }
   unlocked: {}, // tuningId → Anzahl freier Gruppen
   lastExport: null,

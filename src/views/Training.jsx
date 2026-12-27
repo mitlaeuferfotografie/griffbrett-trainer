@@ -13,8 +13,7 @@ import {
 import { useMicStatus, useWakeLock } from '../ui/hooks.js';
 import { Card, Header, MicGate, Split, namesOf } from '../ui/common.jsx';
 import {
-  Fretboard, FeedbackBoard, MicAnswer, TapAnswer, ProgressBar, Ring, Legend, STATUS_STYLE, STATUS_LABEL, fmtTime,
-} from '../ui/board.jsx';
+  Fretboard, FeedbackBoard, MicAnswer, TapAnswer, ProgressBar, Ring, Legend, STATUS_STYLE, STATUS_LABEL, fmtTime, improvedMap } from '../ui/board.jsx';
 
 const FEEDBACK_OK_MS = 1300;
 const FEEDBACK_WRONG_MS = 3000;
@@ -372,7 +371,7 @@ function Stat({ label, value }) {
 }
 
 function SessionSummary({ summary, settings, progress, strings, names, onAgain, onMenu }) {
-  const improvedKeys = new Set(summary.improved.map((i) => i.key));
+  const better = improvedMap(summary.improved);
   const sitztNew = summary.improved.filter((i) => i.to === 'sitzt').length;
   const goalSec = settings.sessionMinutes * 60;
   const keyToLabel = (key) => {
@@ -384,7 +383,7 @@ function SessionSummary({ summary, settings, progress, strings, names, onAgain, 
   const sitzt = allPositions(strings, settings.fretMax).filter((p) => status(progress.units[p.key]) === 'sitzt').length;
 
   return (
-    <div>
+    <div className="reveal">
       <Header title="Session beendet" />
       <div className="grid grid-cols-3 gap-2 mb-4">
         <Stat label="Antworten" value={summary.answers} />
@@ -454,7 +453,7 @@ function SessionSummary({ summary, settings, progress, strings, names, onAgain, 
           cell={(s, f) => {
             const key = `${strings[s]}:${f}`;
             const st = status(progress.units[key]);
-            return { className: STATUS_STYLE[st], ring: improvedKeys.has(key), small: st === 'none' };
+            return { className: STATUS_STYLE[st], from: better.get(key), small: st === 'none' };
           }}
         />
         <div className="mt-3">

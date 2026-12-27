@@ -20,14 +20,15 @@ Privates Projekt, **nicht** auf der Übersichtsseite der Lern-Apps eingetragen.
 | Griffbrett waagerecht (dicke Saite unten, Punkte auf Saiten) + Querformat für Übungen | fertig (28.10.2026) |
 | CAGED-Ansicht (Tonarten → CAGED) + CAGED-Übung (Üben → CAGED) | fertig (28.10.2026), Praxistest steht aus |
 | Tagesrunde (Töne, Intervalle, CAGED in einer Session) | fertig (27.12.2026), Praxistest steht aus |
-| Hören → Spielen (Intervalle und Phrasen nach Gehör) | fertig (27.12.2026), Praxistest steht aus (v. a. Lautstärke am iPhone) |
+| Nachspielen (Intervalle und Phrasen nach Gehör) | fertig (27.12.2026), Praxistest steht aus (v. a. Lautstärke am iPhone) |
+| Animationen: Ton erscheint, Ton klingt (Hören), Übungsende | fertig (27.12.2026), Praxistest steht aus |
 | Triaden auf Saitengruppen (Üben → Triaden) | fertig (27.12.2026), Praxistest steht aus |
 | **Ausbaustufe 3:** Improvisieren – Live-Stufen, Lage-Schätzung, Auswertung Tonleiter/Modus | erste Version fertig (28.10.2026), Praxistest steht aus |
 
 ## Funktionen
 
 ### Darstellung
-- **Navigation:** Reiter-Leiste unten – **Üben** (Start, Tagesziel, Übungen in den Gruppen Griffbrett · Formen · Ohr & Spiel), **Tonarten**, **Stimmgerät** (startet das Mikrofon direkt), **Fortschritt**, **Mehr** (Einstellungen, Diagnose, Impressum). Übungen laufen im Vollbild ohne Leiste; „Zurück“ führt zum Reiter, von dem aus sie gestartet wurden.
+- **Navigation:** Reiter-Leiste unten – **Üben** (Start, Tagesziel, Übungen in den Gruppen Griffbrett · Formen · Hören & Spielen), **Tonarten**, **Stimmgerät** (startet das Mikrofon direkt), **Fortschritt**, **Mehr** (Einstellungen, Diagnose, Impressum). Übungen laufen im Vollbild ohne Leiste; „Zurück“ führt zum Reiter, von dem aus sie gestartet wurden.
 - **Einstellungen** in ausklappbaren Abschnitten (Instrument, Training, Tonnamen & Darstellung, Mikrofon, Motivation, Lernstand); zugeklappt zeigt jeder Abschnitt die aktuelle Wahl.
 - **Tonarten:** Grundton und Tonart als kompakte Auswahlfelder (iPhone: Auswahl-Walze), Griffbrett direkt darunter, Anzeige-Optionen ausklappbar.
 - **Griffbrett waagerecht wie die Gitarre auf dem Schoß:** Sattel links, Bünde nach rechts, **dicke Saite unten, hohe E-Saite oben**. Saiten als Linien (unten dicker), Bundstäbchen, Lagenpunkte (3, 5, 7, 9, 12 doppelt …), Töne als farbige Punkte. Dunkles Holz in beiden Modi (Klassen `neck-*` in `tailwind-input.css`). Bei mehr als 12 Bünden zwei Hälften untereinander (0/1–12, 13–24).
@@ -102,7 +103,7 @@ Ein Grundton wird auf dem Griffbrett gezeigt (mit Name und Saite), gefragt ist z
 - **Formen ansehen** auf der Startseite: alle Umkehrungen einer Saitengruppe entlang des Halses, mit zugehöriger CAGED-Form (auch in der Rückmeldung).
 - Teil der Tagesrunde ab 10 Minuten.
 
-### Hören → Spielen (`src/lib/hearing.js`, `src/audio/player.js`, `src/views/Hearing.jsx`)
+### Nachspielen (`src/lib/hearing.js`, `src/audio/player.js`, `src/views/Hearing.jsx`)
 - **Intervalle:** Die App spielt Grundton und Zielton vor, zu sehen ist nur der Grundton (Name und Bund). Gespielt wird der Zielton in derselben Oktave, Saite egal; der Grundton darf vorher zur Orientierung gespielt werden. Zeit ab Ende des ersten Vorspielens, schnell ≤ 5 s, langsam > 12 s. Lerneinheit = Abstand in Halbtönen mit Vorzeichen in `progress.hearing`, Gruppen wie bei den Griff-Formen.
 - **Phrasen:** 3–6 Töne ab dem Grundton nachspielen (bis 4 Töne Pentatonik, danach auch Dur/Moll), höchstens 1 Fehlton. Drei richtige in Folge → ein Ton länger, Fehler → kürzer. Zählt nicht im Lernstand.
 - **Nochmal** spielt erneut vor (die Zeit läuft weiter), nach Fehlern wird die Lösung von selbst wiederholt.
@@ -195,7 +196,7 @@ src/
     fft.js             Radix-2-FFT für die Korrelation in YIN
     detector.js        Notenverfolgung: Pegelschwelle, Stabilitätsfenster, Oktavausreißer, Anschlag
     mic.js             Mikrofon, AudioContext, Messschleife, iOS-Unterbrechungen
-    player.js          Töne vorspielen (Hören → Spielen)
+    player.js          Töne vorspielen (Nachspielen)
     synth.js           synthetische Testsignale
     selftest.js        Selbsttest (Node-Tests und Diagnose)
   lib/                 (ohne React, in Node getestet; Basis für Ausbaustufe 2 und 3)
@@ -210,7 +211,7 @@ src/
     arcade.js          „Tonlauf“: Tempo, Timing-Zonen, Punkte, Stufen, Tonvorrat
     intervals.js       Ausbaustufe 2: Intervall-Formen (auf/ab), Einführung, Aufgaben, Prüfung
     triads.js          Triaden: Saitengruppen, Umkehrungen, Aufgaben, Ablauf
-    hearing.js         Hören → Spielen: Intervalle, Phrasen, Ablauf
+    hearing.js         Nachspielen: Intervalle, Phrasen, Ablauf
     scales.js          Tonarten/Skalen: Stufen, Schreibweise, Vorzeichen, Paralleltonart
     patterns.js        3NPS/2NPS-Griffmuster
     analysis.js        Ausbaustufe 3: Stufenverteilung, Skalen-Rangfolge, Klartext, Lage-Schätzung

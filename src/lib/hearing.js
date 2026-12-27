@@ -1,4 +1,4 @@
-// Hören → Spielen: Die App spielt vor, du spielst nach.
+// Nachspielen: Die App spielt vor, du spielst nach.
 // Intervalle: Grundton (bekannt) + Zielton (nur zu hören), gespielt wird der Zielton. Lerneinheit =
 //   Abstand in Halbtönen mit Vorzeichen, Schlüssel "<halbtöne>" (nie ändern), Lernstand progress.hearing.
 // Phrasen: 3–6 Töne ab dem Grundton, ganz nachspielen. Länge passt sich an, zählt nicht im Lernstand.

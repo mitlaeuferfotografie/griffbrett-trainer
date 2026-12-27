@@ -8,7 +8,7 @@ import { todaySeconds } from '../lib/stats.js';
 import { stopMic } from '../audio/mic.js';
 import { useMicStatus, useWakeLock } from '../ui/hooks.js';
 import { Card, Header, KeepMic } from '../ui/common.jsx';
-import { Ring } from '../ui/board.jsx';
+import { Ring, STATUS_STYLE, STATUS_LABEL, improvedProps } from '../ui/board.jsx';
 import { TrainingView } from './Training.jsx';
 import { IntervalSession } from './Intervals.jsx';
 import { CagedSession } from './CagedTrainer.jsx';
@@ -112,7 +112,7 @@ function DailySummary({ done, settings, progress, onAgain, onMenu }) {
   const today = todaySeconds(progress, Date.now());
   const goal = settings.sessionMinutes * 60;
   return (
-    <div>
+    <div className="reveal">
       <Header title="Tagesrunde beendet" />
       <div className="grid grid-cols-3 gap-2 mb-4">
         {[
@@ -129,12 +129,23 @@ function DailySummary({ done, settings, progress, onAgain, onMenu }) {
       <Card className="mb-4">
         <div className="divide-y divide-slate-800">
           {done.map((d) => (
-            <div key={d.id} className="flex items-baseline justify-between gap-3 py-2">
+            <div key={d.id} className="py-2">
+              <div className="flex items-baseline justify-between gap-3">
               <span className="font-black text-lg">{d.label}</span>
               <span className="text-slate-300 text-sm tabular text-right">
                 {d.summary.answers ? `${d.summary.correct} von ${d.summary.answers} richtig` : 'keine Antworten'}
                 {d.summary.improved.length ? ` · ${d.summary.improved.length} verbessert` : ''}
               </span>
+              </div>
+              {/* je verbesserte Einheit ein Punkt, der vom alten zum neuen Status wechselt */}
+              {d.summary.improved.length > 0 && (
+                <div className="flex flex-wrap gap-2 py-1.5">
+                  {d.summary.improved.map((i) => {
+                    const better = improvedProps(i.from);
+                    return <span key={i.key} title={STATUS_LABEL[i.to]} className={`w-4 h-4 rounded-full ${STATUS_STYLE[i.to]} ${better.className}`} style={better.style} />;
+                  })}
+                </div>
+              )}
             </div>
           ))}
         </div>

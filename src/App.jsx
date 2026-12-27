@@ -60,10 +60,10 @@ const EXERCISES = [
     ],
   },
   {
-    title: 'Ohr & Spiel',
+    title: 'Hören & Spielen',
     tone: 'bg-emerald-500/20 text-emerald-500',
     items: [
-      { view: 'hearing', icon: Ear, title: 'Hören → Spielen', text: 'Intervalle und Phrasen nach Gehör' },
+      { view: 'hearing', icon: Ear, title: 'Nachspielen', text: 'Intervalle und Phrasen nach Gehör' },
       { view: 'improv', icon: Sparkles, title: 'Improvisieren', text: 'Was spiele ich da? Live-Stufen und Auswertung' },
     ],
   },

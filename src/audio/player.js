@@ -1,4 +1,4 @@
-// Töne vorspielen (Hören → Spielen). Der Klang wird berechnet, es gibt keine Audiodateien.
+// Töne vorspielen (Nachspielen). Der Klang wird berechnet, es gibt keine Audiodateien.
 // Genutzt wird der AudioContext des Mikrofons: Er läuft bereits (iOS erlaubt den Start nur nach einem Tipp).
 // Während des Vorspielens darf das Mikrofon nicht werten (MicAnswer: `muted`).
 import { midiToFreq } from '../lib/notes.js';
@@ -35,8 +35,11 @@ export function renderSequence(midis, { sampleRate, noteSec = 0.8, a4 = 440 }) {
 }
 
 let current = null;
+let noteTimers = [];
 
 export function stopPlayback() {
+  noteTimers.forEach(clearTimeout);
+  noteTimers = [];
   if (!current) return;
   const src = current;
   current = null;
@@ -49,8 +52,8 @@ export function stopPlayback() {
   src.disconnect();
 }
 
-/** Spielt die Folge ab; onEnd nur, wenn sie zu Ende lief. Rückgabe: Dauer in Sekunden oder 0 (kein Audio bereit). */
-export function playSequence(midis, { noteSec, a4, onEnd } = {}) {
+/** Spielt die Folge ab; onNote(i), sobald Ton i beginnt (Anzeige); onEnd nur, wenn sie zu Ende lief. Rückgabe: Dauer in Sekunden oder 0 (kein Audio bereit). */
+export function playSequence(midis, { noteSec = 0.8, a4, onNote, onEnd } = {}) {
   stopPlayback();
   const ctx = getAudioContext();
   if (!ctx || ctx.state !== 'running') return 0;
@@ -68,5 +71,6 @@ export function playSequence(midis, { noteSec, a4, onEnd } = {}) {
   };
   current = src;
   src.start();
+  if (onNote) noteTimers = midis.map((_, i) => setTimeout(() => onNote(i), (LEAD_SEC + i * noteSec) * 1000));
   return buffer.duration;
 }

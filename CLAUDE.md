@@ -48,7 +48,7 @@ Private Gitarren-App für einen erwachsenen, ausgebildeten Musiker (E-Gitarre, s
 ## Gestaltung
 - Hell-Modus über CSS-Variablen der Slate-Skala (`tailwind-input.css`, `tailwind.config.cjs`): nur `slate-*` für neutrale Flächen/Texte verwenden, damit beide Modi passen; auf farbigen Buttons `text-white`.
 - Formensprache der Deutsch-Apps (z. B. Pronomen-Magie), aber **erwachsen und ruhig**: dunkler Grund (slate-950/900), helle Schrift, Indigo als Akzent, `rounded-2xl`/`rounded-3xl`, `border-2`, `font-black` für Überschriften und Aufgaben, Systemschrift.
-- **Keine** Spielwelt, Figuren, Emojis, Sterne, Konfetti, verspielten Animationen. Gamification wie in Trainings-Apps (Bestwerte, Meilensteine, Levels), nichts bestraft, **kein Streak, der auf null fällt**.
+- **Keine** Spielwelt, Figuren, Emojis, Sterne, Konfetti, verspielten Animationen. Bewegung nur mit Zweck (Rückmeldung, Zustand, Übergang), kurz, nur `transform`/`opacity` (Ausnahme: Farbwechsel beim Status), mit Variante für „Bewegung reduzieren“ (Klassen `dot-pop`, `dot-halo`, `reveal`, `status-change` in `tailwind-input.css`). Aufgabentext, Reiter, Stimmgerät und Live-Anzeigen bleiben ohne Animation. Gamification wie in Trainings-Apps (Bestwerte, Meilensteine, Levels), nichts bestraft, **kein Streak, der auf null fällt**.
 - Farben mit Bedeutung: Grün im Stimmgerät nur für „gestimmt“ (±3 Cent); in der Heatmap feste Farben für nicht eingeführt / unsicher / wird / sitzt.
 - Aufgaben groß, aus ca. 1 m lesbar; große Touch-Ziele; während Übungen möglichst keine Bedienung nötig. Kein `confirm()`/`alert()`, Bestätigungen in der App.
 - Texte: Deutsch, sachlich, kurz, Du-Form, Fachbegriffe ohne Erklärung.

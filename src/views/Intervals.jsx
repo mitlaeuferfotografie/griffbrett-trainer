@@ -18,7 +18,7 @@ import {
 import { startMic } from '../audio/mic.js';
 import { useMicStatus, useWakeLock } from '../ui/hooks.js';
 import { Card, Header, MicGate, Segmented, Split, namesOf } from '../ui/common.jsx';
-import { Fretboard, MicAnswer, ProgressBar, Legend, STATUS_STYLE, STATUS_LABEL, fmtTime } from '../ui/board.jsx';
+import { Fretboard, MicAnswer, ProgressBar, Legend, STATUS_STYLE, STATUS_LABEL, fmtTime, improvedProps, improvedMap } from '../ui/board.jsx';
 
 const FEEDBACK_OK_MS = 1300;
 const FEEDBACK_HEAD_MS = 2000; // Kopf-Modus: Zeit zum Vergleichen mit dem gedachten Namen
@@ -84,9 +84,10 @@ export function ShapeMap({ strings, units, unlocked, highlight, dir = 'both' }) 
                   <span
                     key={s.key}
                     title={shapeLabel(s.key)}
+                    style={improvedProps(highlight?.get(s.key)).style}
                     className={`px-1.5 h-6 min-w-[2.5rem] rounded-md text-[10px] font-bold flex items-center justify-center tabular ${
                       st ? STATUS_STYLE[st] : 'bg-slate-900 text-slate-700 border border-slate-800'
-                    } ${highlight && highlight.has(s.key) ? 'improved' : ''}`}
+                    } ${improvedProps(highlight?.get(s.key)).className}`}
                   >
                     {s.semis < 0 ? '↓ ' : ''}
                     {shapeShort(s)}
@@ -112,6 +113,7 @@ function IntervalBoard({ strings, fretMax, names, task, feedback, onTap }) {
       names={names}
       size={onTap ? 'lg' : 'md'}
       highlightString={task.string}
+      pop
       cell={(s, f) => {
         if (s === task.rootString && f === task.rootFret) return { className: 'bg-indigo-500 text-white', label: rootLabel };
         if (showTarget && s === task.string && f === task.fret)
@@ -424,9 +426,9 @@ export function IntervalSession({ settings, update, progress, setProgress, onAga
   };
 
   if (phase === 'summary') {
-    const highlight = new Set(summary.improved.map((i) => i.key));
+    const highlight = improvedMap(summary.improved);
     return (
-      <div>
+      <div className="reveal">
         <Header title="Session beendet" />
         <div className="grid grid-cols-3 gap-2 mb-4">
           {[

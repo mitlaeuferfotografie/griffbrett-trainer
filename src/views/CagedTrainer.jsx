@@ -15,7 +15,7 @@ import {
 import { startMic } from '../audio/mic.js';
 import { useMicStatus } from '../ui/hooks.js';
 import { Card, Header, MicGate, Split, namesOf } from '../ui/common.jsx';
-import { Fretboard, MicAnswer, ProgressBar, Legend, STATUS_STYLE, STATUS_LABEL, fmtTime } from '../ui/board.jsx';
+import { Fretboard, MicAnswer, ProgressBar, Legend, STATUS_STYLE, STATUS_LABEL, fmtTime, improvedProps, improvedMap } from '../ui/board.jsx';
 
 const FEEDBACK_OK_MS = 1800;
 const FEEDBACK_WRONG_MS = 3500;
@@ -45,8 +45,9 @@ function CagedMap({ units, unlocked, names, highlight }) {
               return (
                 <span
                   key={r}
-                  className={`flex-1 min-w-0 h-6 rounded-md text-[9px] font-bold flex items-center justify-center ${STATUS_STYLE[status(units[key])]} ${
-                    highlight && highlight.has(key) ? 'improved' : ''
+                  style={improvedProps(highlight?.get(key)).style}
+                    className={`flex-1 min-w-0 h-6 rounded-md text-[9px] font-bold flex items-center justify-center ${STATUS_STYLE[status(units[key])]} ${
+                    improvedProps(highlight?.get(key)).className
                   }`}
                 >
                   {pcName(r, names)}
@@ -312,9 +313,9 @@ export function CagedSession({ settings, update, progress, setProgress, onAgain,
   };
 
   if (phase === 'summary') {
-    const highlight = new Set(summary.improved.map((i) => i.key));
+    const highlight = improvedMap(summary.improved);
     return (
-      <div>
+      <div className="reveal">
         <Header title="Session beendet" />
         <div className="grid grid-cols-3 gap-2 mb-4">
           {[
@@ -374,6 +375,7 @@ export function CagedSession({ settings, update, progress, setProgress, onAgain,
       names={names}
       withOpen
       size="md"
+      pop
       cell={(s, f) => {
         const n = task.pos.arp.find((x) => x.string === s && x.fret === f);
         if (n && played.has(`${s}:${f}`)) return { className: 'bg-emerald-500 text-emerald-950', label: degreeLabel(scale, n.semis) };

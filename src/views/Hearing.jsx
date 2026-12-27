@@ -1,4 +1,4 @@
-// Hören → Spielen: Die App spielt ein Intervall oder eine kurze Phrase vor, du spielst nach.
+// Nachspielen: Die App spielt ein Intervall oder eine kurze Phrase vor, du spielst nach.
 // Intervalle zählen im eigenen Lernstand (progress.hearing), Phrasen passen nur ihre Länge an.
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Pause, Play, Square, Check, X, Eye, Ear, Unlock, Volume2 } from 'lucide-react';
@@ -19,7 +19,7 @@ import { startMic } from '../audio/mic.js';
 import { playSequence, stopPlayback } from '../audio/player.js';
 import { useMicStatus } from '../ui/hooks.js';
 import { Card, Header, MicGate, Split, Segmented, namesOf } from '../ui/common.jsx';
-import { Fretboard, MicAnswer, ProgressBar, Legend, STATUS_STYLE, STATUS_LABEL, fmtTime } from '../ui/board.jsx';
+import { Fretboard, MicAnswer, ProgressBar, Legend, STATUS_STYLE, STATUS_LABEL, fmtTime, improvedProps, improvedMap } from '../ui/board.jsx';
 
 const NOTE_SEC = { interval: 0.85, phrase: 0.55 };
 const TAIL_MS = 200; // Nachhall des Lautsprechers abwarten, bevor das Mikrofon wieder wertet
@@ -55,7 +55,8 @@ function HearingMap({ units, unlocked, highlight }) {
               .map((u) => (
                 <span
                   key={u.key}
-                  className={`w-12 h-8 rounded-lg text-sm font-bold flex items-center justify-center ${STATUS_STYLE[status(units[u.key])]} ${highlight && highlight.has(u.key) ? 'improved' : ''}`}
+                  style={improvedProps(highlight?.get(u.key)).style}
+                    className={`w-12 h-8 rounded-lg text-sm font-bold flex items-center justify-center ${STATUS_STYLE[status(units[u.key])]} ${improvedProps(highlight?.get(u.key)).className}`}
                 >
                   {shortLabel(u.semis)}
                 </span>
@@ -88,7 +89,7 @@ export function HearingView({ settings, update, progress, setProgress, onBack })
 
   return (
     <div>
-      <Header title="Hören → Spielen" onBack={onBack} />
+      <Header title="Nachspielen" onBack={onBack} />
       <div className="mb-3">
         <Segmented
           options={[
@@ -156,6 +157,7 @@ function HearingSession({ mode, settings, update, progress, setProgress, onAgain
   const [phase, setPhase] = useState('run');
   const [task, setTask] = useState(null);
   const [playing, setPlaying] = useState(false);
+  const [sounding, setSounding] = useState(null); // Index des gerade klingenden Tons
   const [index, setIndex] = useState(0);
   const [misses, setMisses] = useState(0);
   const [miss, setMiss] = useState(null);
@@ -198,6 +200,7 @@ function HearingSession({ mode, settings, update, progress, setProgress, onAgain
     clearTimeout(tailRef.current);
     stopPlayback();
     setPlaying(false);
+    setSounding(null);
   };
 
   const rearm = (guardMs) => {
@@ -209,12 +212,15 @@ function HearingSession({ mode, settings, update, progress, setProgress, onAgain
   const play = (t) => {
     clearTimeout(tailRef.current);
     setPlaying(true);
+    setSounding(null);
     const sec = playSequence(t.heard, {
       noteSec: NOTE_SEC[t.type],
       a4: settings.a4,
+      onNote: setSounding,
       onEnd: () => {
         tailRef.current = setTimeout(() => {
           setPlaying(false);
+          setSounding(null);
           if (readyAt.current == null) readyAt.current = performance.now();
           rearm(0); // TAIL_MS genügt als Sperre, wer sofort spielt, soll zählen
         }, TAIL_MS);
@@ -351,7 +357,7 @@ function HearingSession({ mode, settings, update, progress, setProgress, onAgain
 
   if (phase === 'summary') {
     return (
-      <div>
+      <div className="reveal">
         <Header title="Session beendet" />
         <div className="grid grid-cols-3 gap-2 mb-4">
           {[
@@ -384,7 +390,7 @@ function HearingSession({ mode, settings, update, progress, setProgress, onAgain
             <HearingMap
               units={progress.hearing.units}
               unlocked={computeHearingUnlocked(progress.hearing.units, progress.hearing.unlocked)}
-              highlight={new Set(summary.improved.map((i) => i.key))}
+              highlight={improvedMap(summary.improved)}
             />
           </Card>
         )}
@@ -411,6 +417,8 @@ function HearingSession({ mode, settings, update, progress, setProgress, onAgain
   path.forEach((pos, i) => {
     if (pos && visible(i)) cells.set(`${pos.string}:${pos.fret}`, mod12(task.heard[i] - task.rootMidi));
   });
+  // Lichthof nur an sichtbaren Tönen, sonst wäre der gesuchte Ton verraten
+  const lit = sounding != null && visible(sounding) ? path[sounding] : null;
   const name = (m) => noteName(m, names);
 
   const board = task && (
@@ -421,9 +429,10 @@ function HearingSession({ mode, settings, update, progress, setProgress, onAgain
       names={names}
       withOpen
       size="md"
+      pop
       cell={(s, f) => {
         const semis = cells.get(`${s}:${f}`);
-        return semis == null ? null : { className: ROLE_STYLE[degreeRole(semis)] || 'bg-slate-500 text-white', label: degreeLabel(scale, semis) };
+        return semis == null ? null : { className: ROLE_STYLE[degreeRole(semis)] || 'bg-slate-500 text-white', label: degreeLabel(scale, semis), sounding: !!lit && lit.string === s && lit.fret === f };
       }}
     />
   );
@@ -463,7 +472,7 @@ function HearingSession({ mode, settings, update, progress, setProgress, onAgain
                   {!feedback ? (
                     <>
                       <div className="flex items-center justify-center gap-3">
-                        {playing ? <Volume2 className="w-10 h-10 text-indigo-400" /> : <Ear className="w-10 h-10 text-slate-300" />}
+                        {playing ? <Volume2 key={sounding} className={`w-10 h-10 text-indigo-400 ${sounding == null ? '' : 'note-pulse'}`} /> : <Ear className="w-10 h-10 text-slate-300" />}
                         <span className="text-4xl font-black">{playing ? 'Hör zu' : 'Du bist dran'}</span>
                       </div>
                       <p className="text-xl font-bold mt-3">

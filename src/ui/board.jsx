@@ -21,6 +21,18 @@ export const STATUS_STYLE = {
   sitzt: 'bg-emerald-500 text-emerald-950',
 };
 export const STATUS_LABEL = { none: 'nicht eingeführt', unsicher: 'unsicher', wird: 'wird', sitzt: 'sitzt' };
+
+// Farbe des alten Status für den sichtbaren Wechsel (CSS .status-change)
+const STATUS_FROM = { none: 'rgb(var(--slate-600))', unsicher: '#f97316', wird: '#fcd34d' };
+/** Verbesserte Einheit in einer Übersicht: { className, style }. from = Status vor der Übung (undefined = nicht verbessert) */
+export function improvedProps(from) {
+  return from ? { className: 'improved status-change', style: { '--from': STATUS_FROM[from] } } : { className: '', style: undefined };
+}
+/** Map Schlüssel → alter Status aus summary.improved */
+export function improvedMap(list) {
+  return new Map(list.map((i) => [i.key, i.from]));
+}
+
 const MARKERS = [3, 5, 7, 9, 12, 15, 17, 19, 21, 24];
 const DOUBLE = [12, 24];
 
@@ -31,14 +43,17 @@ const SIZES = {
 };
 
 /**
- * cell(string, fret) → null (kein Punkt) oder { className, label, ring, small }.
+ * cell(string, fret) → null (kein Punkt) oder { className, label, from, small, sounding }.
+ *   from: alter Status einer verbesserten Position (leuchtet auf und wechselt die Farbe).
+ *   sounding: Ton klingt gerade (Lichthof).
  *   small: kleiner Punkt ohne Beschriftung (z. B. „nicht eingeführt“).
  * onCell(string, fret) macht Bundfelder antippbar (enabled(string, fret) schränkt ein).
  * withOpen: zusätzlich Bund 0 (Leersaiten) links vom Sattel.
  * highlightString: diese Saite farbig hervorheben (z. B. die gefragte Saite).
+ * pop: neue Punkte weich erscheinen lassen (nur in Übungen, nicht in Übersichten und Live-Anzeigen).
  * range: [von, bis] zeigt nur diesen Ausschnitt (z. B. der gespielten Lage folgend).
  */
-export function Fretboard({ strings, fretMax, names, cell, onCell, enabled, size = 'md', withOpen = false, highlightString = null, range = null }) {
+export function Fretboard({ strings, fretMax, names, cell, onCell, enabled, size = 'md', withOpen = false, highlightString = null, range = null, pop = false }) {
   const sz = SIZES[size] || SIZES.md;
   const parts = range ? [range] : fretMax > 12 ? [[withOpen ? 0 : 1, 12], [13, fretMax]] : [[withOpen ? 0 : 1, fretMax]];
   return (
@@ -55,13 +70,14 @@ export function Fretboard({ strings, fretMax, names, cell, onCell, enabled, size
           enabled={enabled}
           sz={sz}
           highlightString={highlightString}
+          pop={pop}
         />
       ))}
     </div>
   );
 }
 
-function NeckPart({ strings, from, to, names, cell, onCell, enabled, sz, highlightString }) {
+function NeckPart({ strings, from, to, names, cell, onCell, enabled, sz, highlightString, pop }) {
   const n = strings.length;
   const order = strings.map((_, i) => n - 1 - i); // oberste Zeile = höchste Saite
   const frets = [];
@@ -74,13 +90,15 @@ function NeckPart({ strings, from, to, names, cell, onCell, enabled, sz, highlig
   const renderCell = (s, f, row) => {
     const c = cell(s, f);
     const can = onCell && (!enabled || enabled(s, f));
+    const better = improvedProps(c?.from);
     const dot =
       c && c.className ? (
         <span
-          className={`rounded-full flex items-center justify-center font-black leading-none shadow ${c.className} ${c.small ? 'neck-small' : ''} ${c.ring ? 'improved' : ''}`}
-          style={{ width: c.small ? sz.small : sz.dot, height: c.small ? sz.small : sz.dot, fontSize: sz.font }}
+          className={`relative rounded-full flex items-center justify-center font-black leading-none shadow ${c.className} ${c.small ? 'neck-small' : ''} ${better.className || (pop ? 'dot-pop' : '')}`}
+          style={{ ...better.style, width: c.small ? sz.small : sz.dot, height: c.small ? sz.small : sz.dot, fontSize: sz.font }}
         >
-          {c.small ? null : c.label}
+          {c.sounding && <span className={`dot-halo absolute inset-0 rounded-full ${c.className}`} />}
+          {c.small ? null : <span className="relative">{c.label}</span>}
         </span>
       ) : null;
     const style = { top: row * sz.row, height: sz.row };
@@ -322,6 +340,7 @@ export function FeedbackBoard({ strings, fretMax, names, feedback, validFrets })
       fretMax={fretMax}
       names={names}
       highlightString={task.string}
+      pop
       cell={(s, f) => {
         if (s !== task.string) return null;
         if (validFrets.includes(f)) return { className: 'bg-emerald-500 text-emerald-950', label: noteName(strings[s] + f, names) };

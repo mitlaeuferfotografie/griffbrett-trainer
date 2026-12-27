@@ -33,7 +33,7 @@ export const DEFAULT_SETTINGS = {
   cagedQuality: 'major', // CAGED: 'major' | 'minor'
   cagedFromRoot: false, // CAGED-Übung: Arpeggio vom Grundton aus (hoch, runter, zurück) statt ab dem tiefsten Ton
   cagedScale: 0, // CAGED, Schicht Tonleiter: 0 = Dur/Moll, 1 = Pentatonik
-  hearMode: 'intervals', // Hören → Spielen: 'intervals' | 'phrases'
+  hearMode: 'intervals', // Nachspielen: 'intervals' | 'phrases'
   homeHintDismissed: false, // Hinweis „Zum Home-Bildschirm“ ausgeblendet
   scaleColors: 'mono', // Tonarten: 'mono' (einfarbig, Grundton hervorgehoben) | 'degree' (Stufenfarben)
   micExplained: false,
