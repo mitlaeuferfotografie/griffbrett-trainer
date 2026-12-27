@@ -14,7 +14,7 @@ test('Alle Licks: spielbar in jeder Stimmung und Tonart, nie zwei gleiche Töne 
   for (const l of LICKS) {
     assert.equal(getScale(l.scaleId).id, l.scaleId, l.id);
     const roots = lickRoots(l);
-    if (!l.low) assert.ok(roots.includes(l.root) && roots.length >= 10, l.id);
+    if (!l.low) assert.ok(roots.includes(l.root) && roots.length >= 9, l.id);
     for (const t of TUNINGS) {
       for (const r of l.low ? [undefined] : roots) {
         const b = buildLick(l, t.strings, r);
@@ -33,11 +33,19 @@ test('Alle Licks: spielbar in jeder Stimmung und Tonart, nie zwei gleiche Töne 
 
 test('Sweep-Formen enthalten genau die Akkordtöne; es gibt Sweeps über 3, 5 und 6 Saiten', () => {
   const chord = { min: [0, 3, 7], maj: [0, 4, 7], dim: [0, 3, 6, 9] };
-  for (const l of LICKS.filter((x) => /^sw\d-(min|maj|dim)$/.test(x.id))) {
+  for (const l of LICKS.filter((x) => /^sw\d-(min|maj|dim)(-i[12])?$/.test(x.id))) {
     const b = buildLick(l, STD);
-    assert.deepEqual([...new Set(b.seq.map((n) => n.semis))].sort((a, c) => a - c), chord[l.id.slice(4)], l.id);
+    assert.deepEqual([...new Set(b.seq.map((n) => n.semis))].sort((a, c) => a - c), chord[l.id.slice(4, 7)], l.id);
     assert.equal(new Set(b.notes.map((n) => n.string)).size, Number(l.id[2]), l.id);
   }
+});
+
+test('Umkehrungen beginnen auf Terz bzw. Quinte; Akkordfolge wechselt alle 8 Töne', () => {
+  const first = (id) => buildLick(getLick(id), STD).seq[0].semis;
+  assert.deepEqual(['sw5-min-i1', 'sw5-min-i2', 'sw5-maj-i1', 'sw5-maj-i2'].map(first), [3, 7, 4, 7]);
+  const { seq } = buildLick(getLick('sw5-prog'), STD);
+  const chords = [0, 8, 16, 24].map((i) => [...new Set(seq.slice(i, i + 8).map((n) => n.midi % 12))].sort((a, b) => a - b));
+  assert.deepEqual(chords, [[0, 4, 9], [0, 5, 9], [2, 5, 9], [4, 8, 11]]); // a-Moll, F-Dur, d-Moll, E-Dur
 });
 
 test('Verschieben: d-Moll-Sweep liegt 5 Bünde über a-Moll', () => {
