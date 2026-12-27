@@ -38,6 +38,37 @@ const TABS = [
 ];
 const TAB_IDS = TABS.map((t) => t.id);
 
+// Übungen im Reiter „Üben“, nach Thema gruppiert; tone = Farbe der Symbole
+const EXERCISES = [
+  {
+    title: 'Griffbrett',
+    tone: 'bg-sky-500/20 text-sky-500',
+    items: [
+      { view: 'train', mic: true, icon: Target, title: 'Ton finden', text: 'Nur Töne auf dem Griffbrett' },
+      { view: 'onenote', icon: Layers, title: 'Ein Ton – alle Saiten', text: 'Oktav-Verbindungen' },
+      { view: 'challenge', icon: Timer, title: 'Challenge', text: 'Eine Saite auf Zeit' },
+      { view: 'arcade', icon: ArrowLeftToLine, title: 'Tonlauf', text: 'Im richtigen Moment spielen, wird schneller' },
+    ],
+  },
+  {
+    title: 'Formen',
+    tone: 'bg-amber-500/20 text-amber-500',
+    items: [
+      { view: 'intervals', icon: Shapes, title: 'Intervalle', text: 'Griff-Formen vom Grundton aus' },
+      { view: 'caged', icon: Grid3x3, title: 'CAGED', text: 'Akkord in einer Form finden, Arpeggio spielen' },
+      { view: 'triads', icon: Triangle, title: 'Triaden', text: 'Dreiklänge und Umkehrungen auf drei Saiten' },
+    ],
+  },
+  {
+    title: 'Ohr & Spiel',
+    tone: 'bg-emerald-500/20 text-emerald-500',
+    items: [
+      { view: 'hearing', icon: Ear, title: 'Hören → Spielen', text: 'Intervalle und Phrasen nach Gehör' },
+      { view: 'improv', icon: Sparkles, title: 'Improvisieren', text: 'Was spiele ich da? Live-Stufen und Auswertung' },
+    ],
+  },
+];
+
 // ==========================================
 // REITER „ÜBEN“
 // ==========================================
@@ -157,18 +188,16 @@ function Menu({ settings, update, progress, go, onExport, onSnooze }) {
         </div>
 
         <div>
-          <p className="text-xs uppercase tracking-widest text-slate-400 font-bold mb-2 ml-1">Weitere Übungen</p>
-          <div className="rounded-3xl border-2 border-slate-800 bg-slate-900 overflow-hidden divide-y divide-slate-800 mb-3">
-            <ListRow icon={Target} title="Ton finden" text="Nur Töne auf dem Griffbrett" onClick={() => go('train', true)} />
-            <ListRow icon={Sparkles} title="Improvisieren" text="Was spiele ich da? Live-Stufen und Auswertung" onClick={() => go('improv')} />
-            <ListRow icon={Shapes} title="Intervalle" text="Griff-Formen vom Grundton aus" onClick={() => go('intervals')} />
-            <ListRow icon={Grid3x3} title="CAGED" text="Akkord in einer Form finden, Arpeggio spielen" onClick={() => go('caged')} />
-            <ListRow icon={Triangle} title="Triaden" text="Dreiklänge und Umkehrungen auf drei Saiten" onClick={() => go('triads')} />
-            <ListRow icon={Ear} title="Hören → Spielen" text="Intervalle und Phrasen nach Gehör" onClick={() => go('hearing')} />
-            <ListRow icon={Layers} title="Ein Ton – alle Saiten" text="Oktav-Verbindungen" onClick={() => go('onenote')} />
-            <ListRow icon={ArrowLeftToLine} title="Tonlauf" text="Im richtigen Moment spielen, wird schneller" onClick={() => go('arcade')} />
-            <ListRow icon={Timer} title="Challenge" text="Eine Saite auf Zeit" onClick={() => go('challenge')} />
-          </div>
+          {EXERCISES.map((g) => (
+            <section key={g.title} className="mb-4">
+              <h2 className="text-xs uppercase tracking-widest text-slate-400 font-bold mb-2 ml-1">{g.title}</h2>
+              <div className="rounded-3xl border-2 border-slate-800 bg-slate-900 overflow-hidden divide-y divide-slate-800">
+                {g.items.map((e) => (
+                  <ListRow key={e.view} icon={e.icon} title={e.title} text={e.text} tone={g.tone} onClick={() => go(e.view, e.mic)} />
+                ))}
+              </div>
+            </section>
+          ))}
         </div>
       </div>
     </div>

@@ -77,7 +77,7 @@ function NeckPart({ strings, from, to, names, cell, onCell, enabled, sz, highlig
     const dot =
       c && c.className ? (
         <span
-          className={`rounded-full flex items-center justify-center font-black leading-none shadow ${c.className} ${c.ring ? 'improved' : ''}`}
+          className={`rounded-full flex items-center justify-center font-black leading-none shadow ${c.className} ${c.small ? 'neck-small' : ''} ${c.ring ? 'improved' : ''}`}
           style={{ width: c.small ? sz.small : sz.dot, height: c.small ? sz.small : sz.dot, fontSize: sz.font }}
         >
           {c.small ? null : c.label}
@@ -116,36 +116,37 @@ function NeckPart({ strings, from, to, names, cell, onCell, enabled, sz, highlig
             </div>
           ))}
         </div>
-        <div className="relative flex-1 min-w-0">
-          {/* Saiten: unten dicker */}
-          {order.map((s, row) => {
-            const px = 1 + (1 - s / Math.max(1, n - 1)) * 2.2; // tiefste Saite ≈ 3 px, höchste 1 px
-            return (
-              <div
-                key={s}
-                className={`absolute left-0 right-0 ${s === highlightString ? 'bg-indigo-400' : 'bg-slate-500'}`}
-                style={{ top: row * sz.row + sz.row / 2 - px / 2, height: s === highlightString ? px + 1 : px }}
-              />
-            );
-          })}
-          <div className="relative grid" style={{ gridTemplateColumns: cols, height }}>
+        <div className="relative flex-1 min-w-0" style={{ height }}>
+          {/* Holz (ohne die Leersaiten-Spalte links vom Sattel) */}
+          <div className={`neck-wood absolute inset-y-0 right-0 ${hasNut ? '' : 'rounded-l-md'} rounded-r-md`} style={{ left: frets[0] === 0 ? '1.4rem' : 0 }} />
+          {/* Bundstäbchen, Sattel, Lagenpunkte */}
+          <div className="absolute inset-0 grid" style={{ gridTemplateColumns: cols }}>
             {frets.map((f, i) => (
-              <div
-                key={f}
-                className={`relative ${f === 0 ? '' : 'border-r-2 border-slate-600'} ${
-                  f !== 0 && i === (frets[0] === 0 ? 1 : 0) ? (hasNut ? 'border-l-[5px] border-l-slate-300' : 'border-l-2 border-l-slate-600') : ''
-                }`}
-              >
-                {/* Lagenpunkte */}
+              <div key={f} className="relative">
+                {f !== 0 && i === (frets[0] === 0 ? 1 : 0) && hasNut && <span className="neck-nut absolute inset-y-0 left-0 w-[5px] -translate-x-1/2" />}
+                {f !== 0 && <span className="neck-fret absolute inset-y-0 right-0 w-[3px] translate-x-1/2" />}
                 {MARKERS.includes(f) &&
                   (DOUBLE.includes(f) ? (
                     <>
-                      <span className="absolute left-1/2 -translate-x-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-slate-700" style={{ top: sz.row * (n / 2 - 1) }} />
-                      <span className="absolute left-1/2 -translate-x-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-slate-700" style={{ top: sz.row * (n / 2 + 1) }} />
+                      <span className="neck-inlay absolute left-1/2 -translate-x-1/2 -translate-y-1/2 w-2 h-2 rounded-full" style={{ top: sz.row * (n / 2 - 1) }} />
+                      <span className="neck-inlay absolute left-1/2 -translate-x-1/2 -translate-y-1/2 w-2 h-2 rounded-full" style={{ top: sz.row * (n / 2 + 1) }} />
                     </>
                   ) : (
-                    <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-slate-700" />
+                    <span className="neck-inlay absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-2 h-2 rounded-full" />
                   ))}
+              </div>
+            ))}
+          </div>
+          {/* Saiten: unten dicker, über den Bünden */}
+          {order.map((s, row) => {
+            const on = s === highlightString;
+            const px = 1 + (1 - s / Math.max(1, n - 1)) * 2.2 + (on ? 1 : 0); // tiefste Saite ≈ 3 px, höchste 1 px
+            return <div key={s} className={`absolute left-0 right-0 ${on ? 'neck-string-on' : 'neck-string'}`} style={{ top: row * sz.row + sz.row / 2 - px / 2, height: px }} />;
+          })}
+          {/* Töne */}
+          <div className="absolute inset-0 grid" style={{ gridTemplateColumns: cols }}>
+            {frets.map((f) => (
+              <div key={f} className="relative">
                 {order.map((s, row) => renderCell(s, f, row))}
               </div>
             ))}

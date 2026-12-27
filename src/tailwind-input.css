@@ -51,6 +51,40 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Griffbrett: dunkles Holz in beiden Modi (Punktfarben sind darauf abgestimmt) */
+.neck-wood {
+  background:
+    repeating-linear-gradient(1.5deg, rgb(255 225 190 / 0.035) 0 1px, transparent 1px 5px, rgb(0 0 0 / 0.1) 5px 6px, transparent 6px 11px),
+    linear-gradient(180deg, #3d2a21, #2c1d17 55%, #221611);
+  box-shadow:
+    inset 0 1px 0 rgb(255 235 215 / 0.12),
+    inset 0 -2px 4px rgb(0 0 0 / 0.35);
+}
+.neck-fret {
+  background: linear-gradient(90deg, #6f6a66, #c9c4bd 45%, #5b5652);
+  opacity: 0.6;
+}
+.neck-nut {
+  background: linear-gradient(90deg, #cfc6b4, #f5efe2 50%, #b9af9b);
+  border-radius: 1px;
+}
+.neck-inlay {
+  background: radial-gradient(circle at 35% 30%, #d9d3c6, #9d9585);
+  opacity: 0.55;
+}
+/* kleine Punkte (Orientierung, „nicht eingeführt“) vom Holz und den Saiten absetzen */
+.neck-small {
+  box-shadow: 0 0 0 1.5px rgb(20 12 9 / 0.85);
+}
+.neck-string {
+  background: linear-gradient(180deg, #c4beb5, #8d877f 55%, #5c5751);
+  box-shadow: 0 1px 1px rgb(0 0 0 / 0.45);
+}
+.neck-string-on {
+  background: #a5b4fc;
+  box-shadow: 0 0 6px 1px rgb(129 140 248 / 0.7);
+}
+
 /* kurzes Hervorheben verbesserter Positionen in der Zusammenfassung */
 @keyframes improved-pulse {
   0%,
@@ -81,4 +115,9 @@ body {
    Muss nach .safe-area stehen, sonst überschreibt dessen padding-bottom diesen Abstand. */
 .with-tabbar {
   padding-bottom: calc(env(safe-area-inset-bottom) + 6.5rem);
+}
+
+/* Helles Indigo als Textfarbe (aktiver Reiter, Hinweise) ist auf Weiß zu blass */
+[data-theme='light'] .text-indigo-300 {
+  color: #4f46e5;
 }

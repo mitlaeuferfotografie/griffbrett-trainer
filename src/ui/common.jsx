@@ -227,10 +227,10 @@ export function SelectField({ label, value, onChange, children, className = '' }
 }
 
 /** Zeile in einer Liste (Menü „Mehr“, weitere Übungen). */
-export function ListRow({ icon: Icon, title, text, onClick }) {
+export function ListRow({ icon: Icon, title, text, onClick, tone = 'bg-slate-800' }) {
   return (
     <button onClick={onClick} className="w-full flex items-center gap-4 px-4 py-3.5 text-left active:bg-slate-800/60 transition-colors">
-      <span className="w-10 h-10 rounded-xl bg-slate-800 flex items-center justify-center flex-shrink-0">
+      <span className={`w-10 h-10 rounded-xl ${tone} flex items-center justify-center flex-shrink-0`}>
         <Icon className="w-5 h-5" />
       </span>
       <span className="flex-1 min-w-0">

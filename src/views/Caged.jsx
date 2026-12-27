@@ -212,7 +212,7 @@ export function CagedView({ settings, update, progress, setProgress, top }) {
               const cls = current ? ROLE_STYLE[degreeRole(hit.n.semis)] : `${SHAPE_STYLE[hit.p.id]}${hit.n.semis === 0 ? ' ring-2 ring-white' : ''}`;
               return { className: cls, label: labelOf(hit.n) };
             }
-            if (context.has(`${s}:${f}`)) return { className: 'bg-slate-700', small: true };
+            if (context.has(`${s}:${f}`)) return { className: 'bg-slate-500', small: true };
             return null;
           }}
         />

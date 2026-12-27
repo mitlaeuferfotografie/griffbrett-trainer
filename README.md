@@ -27,10 +27,10 @@ Privates Projekt, **nicht** auf der Übersichtsseite der Lern-Apps eingetragen.
 ## Funktionen
 
 ### Darstellung
-- **Navigation:** Reiter-Leiste unten – **Üben** (Start, Tagesziel, weitere Übungen), **Tonarten**, **Stimmgerät** (startet das Mikrofon direkt), **Fortschritt**, **Mehr** (Einstellungen, Diagnose, Impressum). Übungen laufen im Vollbild ohne Leiste; „Zurück“ führt zum Reiter, von dem aus sie gestartet wurden.
+- **Navigation:** Reiter-Leiste unten – **Üben** (Start, Tagesziel, Übungen in den Gruppen Griffbrett · Formen · Ohr & Spiel), **Tonarten**, **Stimmgerät** (startet das Mikrofon direkt), **Fortschritt**, **Mehr** (Einstellungen, Diagnose, Impressum). Übungen laufen im Vollbild ohne Leiste; „Zurück“ führt zum Reiter, von dem aus sie gestartet wurden.
 - **Einstellungen** in ausklappbaren Abschnitten (Instrument, Training, Tonnamen & Darstellung, Mikrofon, Motivation, Lernstand); zugeklappt zeigt jeder Abschnitt die aktuelle Wahl.
 - **Tonarten:** Grundton und Tonart als kompakte Auswahlfelder (iPhone: Auswahl-Walze), Griffbrett direkt darunter, Anzeige-Optionen ausklappbar.
-- **Griffbrett waagerecht wie die Gitarre auf dem Schoß:** Sattel links, Bünde nach rechts, **dicke Saite unten, hohe E-Saite oben**. Saiten als Linien (unten dicker), Bundstäbchen, Lagenpunkte (3, 5, 7, 9, 12 doppelt …), Töne als farbige Punkte. Bei mehr als 12 Bünden zwei Hälften untereinander (0/1–12, 13–24).
+- **Griffbrett waagerecht wie die Gitarre auf dem Schoß:** Sattel links, Bünde nach rechts, **dicke Saite unten, hohe E-Saite oben**. Saiten als Linien (unten dicker), Bundstäbchen, Lagenpunkte (3, 5, 7, 9, 12 doppelt …), Töne als farbige Punkte. Dunkles Holz in beiden Modi (Klassen `neck-*` in `tailwind-input.css`). Bei mehr als 12 Bünden zwei Hälften untereinander (0/1–12, 13–24).
 - **Querformat:** Die Übungen (Ton finden, Ein Ton, Challenge, Intervalle, Stufen finden) zeigen quer links die Aufgabe und rechts Griffbrett und Eingabe – ideal mit dem Handy quer auf dem Notenständer. Hochformat funktioniert weiterhin.
 
 ### Start: Tagesrunde (`src/lib/daily.js`, `src/views/Daily.jsx`)
@@ -40,7 +40,7 @@ Privates Projekt, **nicht** auf der Übersichtsseite der Lern-Apps eingetragen.
 - Eine gemeinsame Auswertung am Ende; zählt als eine Session. Lernstand und Freischaltung bleiben je Bereich getrennt.
 
 ### Ton finden (Kernübung)
-- Teil der Tagesrunde oder einzeln über „Weitere Übungen“, Dauer wie dort. Die App wählt jede Aufgabe selbst.
+- Teil der Tagesrunde oder einzeln im Reiter „Üben“, Dauer wie dort. Die App wählt jede Aufgabe selbst.
 - Aufgabe groß, aus ca. 1 m lesbar: **„F auf der A-Saite“**. Du spielst, die App hört.
 - **Geprüft wird Tonklasse und Lage:** Der Ton muss auf genau dieser Saite im Bundbereich (0–12 bzw. 0–24) liegen. F2 statt F3 auf der A-Saite zählt also nicht. Bund 0 und 12 zählen beide.
 - Gemessen werden richtig/falsch und **Reaktionszeit** (Aufgabe sichtbar → stabil erkannter Ton).
