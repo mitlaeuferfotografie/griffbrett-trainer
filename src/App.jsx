@@ -7,7 +7,7 @@ import { getTuning, tuningNotes } from './lib/tunings.js';
 import { loadData, saveData, isStandalone, isIOS, requestPersistence } from './lib/storage.js';
 import { dailyLoads, planDaily } from './lib/daily.js';
 import { todaySeconds, weekDays, WEEK_GOAL_DAYS, needsBackup } from './lib/stats.js';
-import { BUILD, namesOf, ListRow, TabBar } from './ui/common.jsx';
+import { BUILD, namesOf, ListRow, Tile, TabBar } from './ui/common.jsx';
 import { Ring } from './ui/board.jsx';
 import { exportToFile } from './ui/backup.js';
 import { TunerView } from './views/Tuner.jsx';
@@ -143,7 +143,8 @@ function Menu({ settings, update, progress, go, onExport, onSnooze }) {
         </div>
       )}
 
-      <div className="landscape:grid landscape:grid-cols-2 landscape:gap-3">
+      {/* Hochformat: Start, Übungen, Stand; Querformat: Übungen rechts daneben */}
+      <div className="landscape:grid landscape:grid-cols-2 landscape:grid-rows-[auto_1fr] landscape:gap-x-3">
         <div>
           <div className="rounded-3xl border-2 border-indigo-400 bg-indigo-600 text-white p-5 mb-3">
             <button onClick={() => go('daily', true)} className="w-full flex items-center gap-4 text-left active:scale-[0.98] transition-transform">
@@ -170,7 +171,22 @@ function Menu({ settings, update, progress, go, onExport, onSnooze }) {
               ))}
             </div>
           </div>
+        </div>
 
+        <div className="landscape:row-span-2">
+          {EXERCISES.map((g) => (
+            <section key={g.title} className="mb-3">
+              <h2 className="text-xs uppercase tracking-widest text-slate-400 font-bold mb-1.5 ml-1">{g.title}</h2>
+              <div className="grid grid-cols-2 gap-2">
+                {g.items.map((e) => (
+                  <Tile key={e.view} icon={e.icon} title={e.title} text={e.text} tone={g.tone} onClick={() => go(e.view, e.mic)} />
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+
+        <div>
           <div className="rounded-3xl border-2 border-slate-800 bg-slate-900 p-4 mb-3">
             {settings.showGoals && (
               <div className="flex items-center gap-4 mb-4">
@@ -187,19 +203,6 @@ function Menu({ settings, update, progress, go, onExport, onSnooze }) {
             )}
             <UnlockCard settings={settings} progress={progress} compact />
           </div>
-        </div>
-
-        <div>
-          {EXERCISES.map((g) => (
-            <section key={g.title} className="mb-4">
-              <h2 className="text-xs uppercase tracking-widest text-slate-400 font-bold mb-2 ml-1">{g.title}</h2>
-              <div className="rounded-3xl border-2 border-slate-800 bg-slate-900 overflow-hidden divide-y divide-slate-800">
-                {g.items.map((e) => (
-                  <ListRow key={e.view} icon={e.icon} title={e.title} text={e.text} tone={g.tone} onClick={() => go(e.view, e.mic)} />
-                ))}
-              </div>
-            </section>
-          ))}
         </div>
       </div>
     </div>

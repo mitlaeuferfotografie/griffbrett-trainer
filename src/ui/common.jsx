@@ -242,6 +242,22 @@ export function ListRow({ icon: Icon, title, text, onClick, tone = 'bg-slate-800
   );
 }
 
+/** Kachel der Startseite (zwei Spalten). Eine einzelne letzte Kachel füllt die Zeile; text nur für Screenreader. */
+export function Tile({ icon: Icon, title, text, onClick, tone = 'bg-slate-800' }) {
+  return (
+    <button
+      onClick={onClick}
+      aria-label={`${title}: ${text}`}
+      className="min-h-[3.75rem] flex items-center gap-3 px-3 py-2 rounded-2xl border-2 border-slate-800 bg-slate-900 text-left active:scale-[0.98] transition-transform last:odd:col-span-2"
+    >
+      <span className={`w-9 h-9 rounded-xl ${tone} flex items-center justify-center flex-shrink-0`}>
+        <Icon className="w-5 h-5" />
+      </span>
+      <span className="flex-1 min-w-0 font-black leading-tight">{title}</span>
+    </button>
+  );
+}
+
 /** Reiter-Leiste unten (wie bei iPhone-Apps). tabs: [{ id, label, icon }] */
 export function TabBar({ tabs, active, onChange }) {
   return (

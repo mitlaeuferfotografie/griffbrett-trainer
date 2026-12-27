@@ -82,6 +82,9 @@ Ein Grundton wird auf dem Griffbrett gezeigt (mit Name und Saite), gefragt ist z
 - Töne werden nach **Klangdauer gewichtet** (0,05–3 s), damit Durchgänge weniger zählen als gehaltene Töne. Pentatonik gilt als „überwiegend“, wenn ≥ 75 % der Töne darin liegen.
 - Aufgezeichnet werden nur erkannte Tonhöhen mit Zeitpunkt, kein Audio. Zählt nicht im Lernstand (nur Übungszeit). Einstimmig spielen; Begleitung nur über Kopfhörer.
 
+### Startseite (Reiter „Üben“, `src/App.jsx`)
+- Tagesrunde groß oben, darunter alle Übungen als Kacheln in zwei Spalten (Gruppen Griffbrett, Formen, Hören & Spielen), dann Tagesziel und nächste Stufe. Querformat: Übungen rechts neben der Tagesrunde.
+
 ### Metal-Licks (`src/lib/licks.js`, `src/views/Licks.jsx`, `src/ui/tab.jsx`)
 - 41 Licks in drei Gruppen: **Sweeps** (3, 5 und 6 Saiten: Moll, Dur, vermindert, Umkehrungen über 3 und 5 Saiten, Akkordfarben (übermäßig, sus, Septakkorde) über 3 Saiten, Akkordfolgen, Tapping), **Läufe** (Sequenzen, 3NPS, phrygisch-dominant, ungarisch Moll), **Riffs** (Pedalton auf der tiefsten Saite, passt sich der Stimmung an). Verbreitete Bausteine des Genres, keine Stellen aus Songs.
 - **Anhören** auf der Lick-Seite ohne Mikrofon (`playAlone` in `player.js`): Tempo wählbar, auf Wunsch in Schleife, Griffbrett und Tabulatur laufen mit.
