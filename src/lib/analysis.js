@@ -85,7 +85,7 @@ export function coverage(weights, scale) {
  * Skalen nach Passung sortiert: höchste Abdeckung zuerst; bei (fast) gleicher Abdeckung
  * gewinnt die Skala, deren Töne auch genutzt wurden (weniger ungenutzte Stufen).
  */
-export function rankScales(weights, ids = SCALES.map((s) => s.id), minShare = 0.03) {
+export function rankScales(weights, ids = SCALES.filter((s) => s.family !== 'metal').map((s) => s.id), minShare = 0.03) {
   const sh = shares(weights);
   return ids
     .map((id) => {

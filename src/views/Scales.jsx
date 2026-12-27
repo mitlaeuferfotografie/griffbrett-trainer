@@ -38,6 +38,7 @@ const SCALE_GROUPS = [
   { label: 'Dur & Moll', ids: ['major', 'minor', 'harmonic', 'melodic'] },
   { label: 'Pentatonik & Blues', ids: ['pent-major', 'pent-minor', 'blues'] },
   { label: 'Kirchentonarten', ids: ['dorian', 'phrygian', 'lydian', 'mixolydian', 'locrian'] },
+  { label: 'Metal', ids: ['phrygian-dom', 'hungarian', 'diminished'] },
 ];
 
 export function ScalesView({ settings, update, progress, setProgress, onBack }) {

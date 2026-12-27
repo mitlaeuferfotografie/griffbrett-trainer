@@ -26,8 +26,18 @@ test('Mehr als ein falscher Ton: nicht sauber', () => {
   assert.ok(!rateTiming(t, step, 2).clean);
 });
 
-test('Tempo bleibt im hörbaren Bereich der Erkennung (höchstens 8 Töne pro Sekunde)', () => {
-  assert.equal(maxBpm(4), 120);
-  assert.equal(clampBpm(200, 4), 120);
+test('Tempo bleibt im hörbaren Bereich der Erkennung (höchstens 10 Töne pro Sekunde)', () => {
+  assert.equal(maxBpm(4), 150);
+  assert.equal(clampBpm(200, 4), 150);
   assert.equal(clampBpm(10, 1), 40);
+});
+
+test('Überhörte Töne: einzelne schaden nicht, viele schon', () => {
+  const t = grid((i) => i * step);
+  t[7] = null;
+  const one = rateTiming(t, step);
+  assert.deepEqual([one.heard, one.total, one.share, one.clean], [19, 20, 1, true]);
+  [2, 3, 12].forEach((i) => { t[i] = null; });
+  assert.ok(!rateTiming(t, step).clean);
+  assert.ok(!rateTiming([null, null, 100], step).clean);
 });

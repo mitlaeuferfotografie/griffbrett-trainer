@@ -3,6 +3,7 @@ import { Mic } from 'lucide-react';
 import { noteName } from '../lib/notes.js';
 import { useMicFrames, useTracker } from './hooks.js';
 import { createAnswerGate } from '../audio/answer.js';
+import { createFollower } from '../audio/follow.js';
 import { TRACKER_ANSWER } from '../audio/detector.js';
 import { Card } from './common.jsx';
 
@@ -298,7 +299,12 @@ export function MicAnswer({ settings, task, armed, blockMidi, onNote, isCorrect,
     onNote(midi, Math.max(0, frame.time - task.shownAt), 'mic');
   });
 
-  const above = db >= settings.minDb;
+  return <LevelBar db={db} minDb={settings.minDb} />;
+}
+
+/** Schmale Pegelanzeige unter den Übungen. */
+function LevelBar({ db, minDb }) {
+  const above = db >= minDb;
   return (
     <div className="flex items-center gap-3 mt-4">
       <Mic className={`w-5 h-5 flex-shrink-0 ${above ? 'text-indigo-400' : 'text-slate-600'}`} />
@@ -310,6 +316,29 @@ export function MicAnswer({ settings, task, armed, blockMidi, onNote, isCorrect,
       </div>
     </div>
   );
+}
+
+/**
+ * Bekannte Tonfolge mithören (Muster, Licks; schnellen Modus einschalten). Neue runId = von vorn.
+ * onHit({ index, time, skipped }), onWrong(midi).
+ */
+export function SequenceListener({ settings, midis, runId, active, maxSkip, minGapMs, onHit, onWrong }) {
+  const key = midis.join(',');
+  const follower = useMemo(
+    () => createFollower(midis, { a4: settings.a4, minDb: settings.minDb, maxSkip, minGapMs }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [key, runId, settings.a4, settings.minDb, maxSkip, minGapMs],
+  );
+  const [db, setDb] = useState(-120);
+  const tick = useRef(0);
+  useMicFrames((frame) => {
+    if (!active) return;
+    const u = follower.update(frame);
+    if (++tick.current % 4 === 0) setDb(u.db);
+    if (u.hit) onHit(u.hit);
+    if (u.wrong != null) onWrong(u.wrong);
+  });
+  return <LevelBar db={db} minDb={settings.minDb} />;
 }
 
 /** Antippen statt spielen: nur die gefragte Saite ist aktiv. */

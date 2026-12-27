@@ -15,6 +15,9 @@ export const SCALES = [
   { id: 'lydian', name: 'Lydisch', short: 'Lydisch', steps: [0, 2, 4, 6, 7, 9, 11], family: 'mode' },
   { id: 'mixolydian', name: 'Mixolydisch', short: 'Mixolydisch', steps: [0, 2, 4, 5, 7, 9, 10], family: 'mode' },
   { id: 'locrian', name: 'Lokrisch', short: 'Lokrisch', steps: [0, 1, 3, 5, 6, 8, 10], family: 'mode' },
+  { id: 'phrygian-dom', name: 'Phrygisch-dominant', short: 'Phrygisch-dominant', steps: [0, 1, 4, 5, 7, 8, 10], family: 'metal' },
+  { id: 'hungarian', name: 'Ungarisch Moll', short: 'Ungarisch Moll', steps: [0, 2, 3, 6, 7, 8, 11], family: 'metal' },
+  { id: 'diminished', name: 'Vermindert (Ganzton-Halbton)', short: 'vermindert', steps: [0, 2, 3, 5, 6, 8, 9, 11], family: 'metal' },
 ];
 
 export function getScale(id) {
@@ -23,9 +26,9 @@ export function getScale(id) {
 
 const DEGREE = { 0: '1', 1: '♭2', 2: '2', 3: '♭3', 4: '3', 5: '4', 6: '♭5', 7: '5', 8: '♭6', 9: '6', 10: '♭7', 11: '7' };
 
-/** Stufenbezeichnung eines Halbtonabstands in dieser Skala (Lydisch: ♯4 statt ♭5). */
+/** Stufenbezeichnung eines Halbtonabstands in dieser Skala (Lydisch, Ungarisch Moll: ♯4 statt ♭5). */
 export function degreeLabel(scale, semis) {
-  if (scale.id === 'lydian' && semis === 6) return '♯4';
+  if ((scale.id === 'lydian' || scale.id === 'hungarian') && semis === 6) return '♯4';
   return DEGREE[semis];
 }
 
@@ -95,7 +98,7 @@ export function keyName(rootPc, scale, naming = 'de', prefer) {
 
 /** Vorzeichen (nur für Dur/Moll/Modi sinnvoll): { count, type: '♯'|'♭'|'', notes: [Namen] } */
 export function keySignature(rootPc, scale, naming = 'de', prefer) {
-  if (scale.steps.length !== 7 || scale.id === 'harmonic' || scale.id === 'melodic') return null;
+  if (scale.steps.length !== 7 || scale.id === 'harmonic' || scale.id === 'melodic' || scale.family === 'metal') return null;
   const notes = spellScale(rootPc, scale, prefer).filter((n) => n.acc !== 0);
   if (!notes.length) return { count: 0, type: '', notes: [] };
   const type = notes[0].acc > 0 ? '♯' : '♭';

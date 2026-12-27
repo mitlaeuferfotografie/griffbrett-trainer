@@ -30,6 +30,8 @@ export const DEFAULT_SETTINGS = {
   metroBpm: 60,
   metroSub: 2, // Töne pro Schlag (1–4)
   metroSound: true, // Klick hörbar (sonst nur Anzeige)
+  lickGroup: 'sweep', // Licks: zuletzt gewählte Gruppe
+  lickRoots: {}, // Licks: gewählter Grundton je Lick (Tonklasse)
   improvRoot: 'auto', // Improvisieren: 'auto' oder Tonklasse
   improvPosition: 'auto', // Improvisieren: bevorzugte Lage 'auto' | 'low' | 'mid' | 'high'
   cagedRoot: 0, // CAGED: Grundton (Tonklasse)

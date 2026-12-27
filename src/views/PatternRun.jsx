@@ -11,14 +11,17 @@ import { patternSequence, patternKey } from '../lib/patterns.js';
 import { addPractice, fmtSec } from '../lib/stats.js';
 import { startMic, setFastMode } from '../audio/mic.js';
 import { startClicks } from '../audio/clicks.js';
+import { playSequence, stopPlayback } from '../audio/player.js';
+import { Tab } from '../ui/tab.jsx';
 import { SUBDIVISIONS, COUNT_IN, stepMs, clampBpm, maxBpm, rateTiming } from '../lib/metronome.js';
 import { useMicStatus } from '../ui/hooks.js';
 import { Card, Header, MicGate, Split, Segmented } from '../ui/common.jsx';
-import { Fretboard, MicAnswer } from '../ui/board.jsx';
+import { Fretboard, SequenceListener } from '../ui/board.jsx';
 
 // Auch für CAGED (Arpeggio/Tonleiter einer Form): bestKey, heading und labelOf von außen.
-export function PatternRun({ settings, update, progress, setProgress, strings, names, tuningId, rootPc, scale, nps, position, pattern, title, onBack, bestKey, heading = 'Muster spielen', labelOf }) {
-  const seq = patternSequence(pattern);
+// Licks geben eine eigene Tonfolge mit (`sequence`), dazu Tab, Ausschnitt (`range`) und Anhören.
+export function PatternRun({ settings, update, progress, setProgress, strings, names, tuningId, rootPc, scale, nps, position, pattern, title, onBack, bestKey, heading = 'Muster spielen', labelOf, sequence, range }) {
+  const seq = sequence || patternSequence(pattern);
   const key = bestKey || patternKey(tuningId, rootPc, scale.id, nps, position);
   const label = (n) => (labelOf ? labelOf(n) : degreeLabel(scale, n.semis));
   const best = progress.bests.patterns?.[key];
@@ -28,7 +31,6 @@ export function PatternRun({ settings, update, progress, setProgress, strings, n
   const [now, setNow] = useState(0);
   const [miss, setMiss] = useState(null);
   const [result, setResult] = useState(null);
-  const lastMidi = useRef(null);
   // Metronom: beat = null (steht) oder Schlagnummer, 0 … COUNT_IN−1 = einzählen
   const metro = !!settings.metroOn;
   const sub = settings.metroSub;
@@ -41,6 +43,7 @@ export function PatternRun({ settings, update, progress, setProgress, strings, n
   const openTimer = useRef(0);
   const times = useRef([]);
   const misses = useRef(0);
+  const [demo, setDemo] = useState(null); // Anhören: Index des klingenden Tons
   const stopMetro = () => {
     stopRef.current?.();
     stopRef.current = null;
@@ -51,19 +54,20 @@ export function PatternRun({ settings, update, progress, setProgress, strings, n
   useEffect(() => {
     setFastMode(true);
     return () => {
+      stopPlayback();
       stopRef.current?.();
       clearTimeout(openTimer.current);
       setFastMode(false);
     };
   }, []);
   useEffect(() => {
+    if (mic.status !== 'running') stopDemo();
     if (mic.status !== 'running' && stopRef.current) {
       stopMetro();
       resetRun();
     }
   }, [mic.status]);
-  const ids = useRef(1);
-  const [task, setTask] = useState({ id: 1, shownAt: performance.now() });
+  const [runId, setRunId] = useState(1); // neuer Durchgang = Mithören von vorn
 
   useEffect(() => {
     if (startAt == null || result) return undefined;
@@ -71,51 +75,52 @@ export function PatternRun({ settings, update, progress, setProgress, strings, n
     return () => clearInterval(id);
   }, [startAt, result]);
 
-  // Innerhalb des Musters nur kurze Sperre, sonst gehen schnell gespielte Töne verloren
-  const rearm = (guardMs = 60) => {
-    ids.current += 1;
-    setTask({ id: ids.current, shownAt: performance.now(), guardMs });
+  /** Durchgang mit Metronom auswerten; nicht gehörte Töne bleiben null. */
+  const finishMetro = () => {
+    stopMetro();
+    const all = seq.map((_, i) => times.current[i] ?? null);
+    const heard = all.filter((t) => t != null);
+    const ms = heard.length > 1 ? heard[heard.length - 1] - heard[0] : 0;
+    const timing = rateTiming(all, stepMs(bpm, sub), misses.current);
+    const isBest = timing.clean && bpm > (bestBpm || 0);
+    setProgress((p) => {
+      const next = addPractice(p, Date.now(), { sec: Math.round(ms / 1000) });
+      return isBest ? { ...next, bests: { ...next.bests, patternTempo: { ...(next.bests.patternTempo || {}), [tempoKey]: bpm } } } : next;
+    });
+    setResult({ ms, timing, isBest, bpm, misses: misses.current });
   };
+  // Ist das Muster längst vorbei (letzte Töne nicht gehört oder ausgestiegen): auswerten statt weiterklicken
+  useEffect(() => {
+    if (beat != null && !result && beat >= COUNT_IN + Math.ceil(seq.length / sub) + 2) finishMetro();
+  }, [beat]);
 
-  const onNote = (midi, rt) => {
+  const onWrong = (midi) => {
     if (result) return;
-    lastMidi.current = midi;
-    const expected = seq[index];
-    if (Math.round(midi) !== expected.midi) {
-      setMiss(midi);
-      misses.current += 1;
-      rearm();
-      return;
-    }
+    setMiss(midi);
+    misses.current += 1;
+  };
+  const onHit = ({ index: i, time: t }) => {
+    if (result) return;
     setMiss(null);
-    const t = task.shownAt + rt; // Zeitpunkt der Messung, nicht der Verarbeitung
-    times.current.push(t);
+    times.current[i] = t;
     const start = startAt ?? t;
     if (startAt == null) setStartAt(t);
-    if (index + 1 >= seq.length) {
-      const ms = t - start;
-      if (metro) {
-        stopMetro();
-        const timing = rateTiming(times.current, stepMs(bpm, sub), misses.current);
-        const isBest = timing.clean && bpm > (bestBpm || 0);
-        setProgress((p) => {
-          const next = addPractice(p, Date.now(), { sec: Math.round(ms / 1000) });
-          return isBest ? { ...next, bests: { ...next.bests, patternTempo: { ...(next.bests.patternTempo || {}), [tempoKey]: bpm } } } : next;
-        });
-        setResult({ ms, timing, isBest, bpm, misses: misses.current });
-        return;
-      }
-      const isBest = best == null || ms < best;
-      setProgress((p) => {
-        let next = addPractice(p, Date.now(), { sec: Math.round(ms / 1000) });
-        if (isBest) next = { ...next, bests: { ...next.bests, patterns: { ...(next.bests.patterns || {}), [key]: Math.round(ms) } } };
-        return next;
-      });
-      setResult({ ms, isBest, prev: best });
+    if (i + 1 < seq.length) {
+      setIndex(i + 1);
       return;
     }
-    setIndex(index + 1);
-    rearm();
+    if (metro) {
+      finishMetro();
+      return;
+    }
+    const ms = t - start;
+    const isBest = best == null || ms < best;
+    setProgress((p) => {
+      let next = addPractice(p, Date.now(), { sec: Math.round(ms / 1000) });
+      if (isBest) next = { ...next, bests: { ...next.bests, patterns: { ...(next.bests.patterns || {}), [key]: Math.round(ms) } } };
+      return next;
+    });
+    setResult({ ms, isBest, prev: best });
   };
 
   const resetRun = () => {
@@ -125,16 +130,28 @@ export function PatternRun({ settings, update, progress, setProgress, strings, n
     setStartAt(null);
     setResult(null);
     setMiss(null);
-    lastMidi.current = null;
-    rearm();
+    setRunId((n) => n + 1);
+  };
+  const stopDemo = () => {
+    stopPlayback();
+    setDemo(null);
+  };
+  const listen = () => {
+    if (demo != null) return stopDemo();
+    restart();
+    const sec = playSequence(seq.map((n) => n.midi), { noteSec: stepMs(bpm, sub) / 1000, a4: settings.a4, onNote: setDemo, onEnd: () => setDemo(null) });
+    if (sec) setDemo(0);
+    return undefined;
   };
   const restart = () => {
     if (settings.micExplained && mic.status !== 'running') startMic();
+    stopDemo();
     stopMetro();
     resetRun();
   };
   /** Metronom starten (aus einem Tipp heraus): einzählen, danach wertet das Mikrofon. */
   const startMetro = (newBpm = bpm) => {
+    stopDemo();
     stopMetro();
     resetRun();
     setFastMode(true);
@@ -148,9 +165,9 @@ export function PatternRun({ settings, update, progress, setProgress, strings, n
     update({ ...patch, metroBpm: clampBpm(patch.metroBpm ?? settings.metroBpm, nextSub) });
   };
 
-  const expected = seq[index];
+  const expected = seq[demo ?? index];
   const doneSet = new Set();
-  if (!result) {
+  if (!result && !sequence) {
     // aufwärts gespielte Töne als erledigt markieren; auf dem Rückweg die ab der Spitze
     const peak = pattern.notes.length - 1;
     seq.slice(0, index).forEach((n, i) => {
@@ -162,15 +179,17 @@ export function PatternRun({ settings, update, progress, setProgress, strings, n
     <Fretboard
       strings={strings}
       fretMax={Math.max(...pattern.notes.map((n) => n.fret)) <= 12 ? 12 : 24}
+      range={range}
+      withOpen={!!range && range[0] === 0}
       names={names}
       size="md"
-      highlightString={result ? null : expected.string}
+      highlightString={result && demo == null ? null : expected.string}
       cell={(s, f) => {
         const n = pattern.notes.find((x) => x.string === s && x.fret === f);
         if (!n) return null;
         const lbl = label(n);
-        if (result) return { className: 'bg-emerald-500 text-emerald-950', label: lbl };
-        if (n === expected || (n.string === expected.string && n.fret === expected.fret)) return { className: 'bg-amber-400 text-amber-950 ring-2 ring-amber-200', label: lbl };
+        if (result && demo == null) return { className: 'bg-emerald-500 text-emerald-950', label: lbl };
+        if (n === expected || (n.string === expected.string && n.fret === expected.fret)) return { className: 'bg-amber-400 text-amber-950 ring-2 ring-amber-200', label: lbl, sounding: demo != null };
         if (doneSet.has(`${s}:${f}`)) return { className: 'bg-emerald-500 text-emerald-950', label: lbl };
         return { className: n.semis === 0 ? 'bg-indigo-400 text-white' : 'bg-indigo-500/70 text-white', label: lbl };
       }}
@@ -198,7 +217,13 @@ export function PatternRun({ settings, update, progress, setProgress, strings, n
         <Split
           left={
             <Card className={`py-6 text-center ${result ? (result.timing && !result.timing.clean ? 'border-amber-400' : 'border-emerald-500') : miss != null ? 'border-orange-500' : ''}`}>
-              {result?.timing ? (
+              {demo != null ? (
+                <>
+                  <p className="text-slate-400 text-sm">Hör zu · {bpm} BPM</p>
+                  <p className="text-7xl font-black my-1">{noteName(expected.midi, names)}</p>
+                  <p className="text-slate-300 font-bold">Ton {demo + 1} von {seq.length}</p>
+                </>
+              ) : result?.timing ? (
                 <TempoResult result={result} sub={sub} bestBpm={bestBpm} onStart={startMetro} onClose={restart} />
               ) : metro && beat == null ? (
                 <>
@@ -234,7 +259,7 @@ export function PatternRun({ settings, update, progress, setProgress, strings, n
               ) : (
                 <>
                   <p className="text-slate-400 text-sm">
-                    Ton {index + 1} von {seq.length} · {direction}
+                    Ton {index + 1} von {seq.length}{sequence ? '' : ` · ${direction}`}
                   </p>
                   <p className="text-7xl font-black my-1">{noteName(expected.midi, names)}</p>
                   <p className="text-slate-300 font-bold">
@@ -255,16 +280,26 @@ export function PatternRun({ settings, update, progress, setProgress, strings, n
           }
           right={
             <>
-              <Card className="p-3 mt-4">{board}</Card>
+              <Card className="p-3 mt-4">
+                {board}
+                {sequence && <Tab strings={strings} names={names} seq={seq} per={sub} current={demo ?? (result ? null : index)} />}
+              </Card>
+              {sequence && beat == null && (
+                <button onClick={listen} className="w-full mt-3 py-3 rounded-2xl bg-slate-900 border-2 border-slate-800 font-bold flex items-center justify-center gap-2">
+                  <Volume2 className="w-5 h-5 text-indigo-400" /> {demo != null ? 'Stopp' : 'Anhören'}
+                </button>
+              )}
               {!result && (
-                <MicAnswer
+                <SequenceListener
                   settings={settings}
-                  task={task}
-                  armed
-                  muted={metro && !open}
-                  blockMidi={lastMidi.current}
-                  onNote={onNote}
-                  isCorrect={(m) => Math.round(m) === seq[index].midi}
+                  midis={seq.map((n) => n.midi)}
+                  runId={runId}
+                  active={demo == null && (!metro || open)}
+                  // Frei gespielt zählt jeder Ton; im Tempo darf ein überhörter Ton nicht aufhalten
+                  maxSkip={metro ? 2 : 0}
+                  minGapMs={metro ? stepMs(bpm, sub) * 0.4 : 0}
+                  onHit={onHit}
+                  onWrong={onWrong}
                 />
               )}
               {beat != null ? (
@@ -299,15 +334,28 @@ function TempoResult({ result, sub, bestBpm, onStart, onClose }) {
   const f = timing.bpmFactor;
   const drift = f > 1.03 ? 'Du bist schneller geworden als der Klick.' : f < 0.97 ? 'Du bist langsamer geworden als der Klick.' : null;
   const next = clampBpm(timing.clean ? bpm + 5 : bpm - 5, sub);
+  const through = timing.heard >= timing.total * 0.6;
+  const missing = timing.total - timing.heard;
   return (
     <>
-      <p className="text-slate-400">{timing.clean ? 'Sauber im Tempo' : 'Durchgespielt'} · {bpm} BPM</p>
-      <p className="text-6xl font-black tabular my-1">{Math.round(timing.share * 100)} %</p>
-      <p className="text-slate-300 font-bold">im Takt · im Mittel ±{timing.spread} ms</p>
-      {drift && <p className="text-sm text-slate-400 mt-1">{drift}</p>}
+      {through ? (
+        <>
+          <p className="text-slate-400">{timing.clean ? 'Sauber im Tempo' : 'Durchgespielt'} · {bpm} BPM</p>
+          <p className="text-6xl font-black tabular my-1">{Math.round(timing.share * 100)} %</p>
+          <p className="text-slate-300 font-bold">im Takt · im Mittel ±{timing.spread} ms</p>
+          {drift && <p className="text-sm text-slate-400 mt-1">{drift}</p>}
+          {missing > 0 && <p className="text-sm text-slate-400 mt-1">{missing === 1 ? '1 Ton' : `${missing} Töne`} nicht gehört</p>}
+        </>
+      ) : (
+        <>
+          <p className="text-slate-400">Nicht durchgekommen · {bpm} BPM</p>
+          <p className="text-6xl font-black tabular my-1">{timing.heard}</p>
+          <p className="text-slate-300 font-bold">von {timing.total} Tönen gehört</p>
+        </>
+      )}
       {result.misses > 0 && <p className="text-sm text-slate-400 mt-1">{result.misses === 1 ? '1 falscher Ton' : `${result.misses} falsche Töne`}</p>}
       {result.isBest ? (
-        <p className="font-bold text-emerald-400 mt-1">Neues Höchsttempo für dieses Muster</p>
+        <p className="font-bold text-emerald-400 mt-1">Neues Höchsttempo</p>
       ) : (
         bestBpm != null && <p className="text-sm text-slate-500 mt-1">Sauber bis {bestBpm} BPM</p>
       )}

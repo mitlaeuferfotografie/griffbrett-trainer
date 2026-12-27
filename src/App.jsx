@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  Gauge, Activity, Settings, Play, BarChart3, Layers, Timer, HardDriveDownload, ArrowLeftToLine, Shapes, Music, Ellipsis, Shield, Smartphone, Sparkles, Grid3x3, Target, Triangle, Ear,
+  Gauge, Activity, Settings, Play, BarChart3, Layers, Timer, HardDriveDownload, ArrowLeftToLine, Shapes, Music, Ellipsis, Shield, Smartphone, Sparkles, Grid3x3, Target, Triangle, Ear, Flame,
 } from 'lucide-react';
 import { startMic } from './audio/mic.js';
 import { getTuning, tuningNotes } from './lib/tunings.js';
@@ -26,6 +26,7 @@ import { ImprovView } from './views/Improv.jsx';
 import { CagedTrainerView } from './views/CagedTrainer.jsx';
 import { TriadsView } from './views/Triads.jsx';
 import { HearingView } from './views/Hearing.jsx';
+import { LicksView } from './views/Licks.jsx';
 
 // Reiter unten; alle anderen Ansichten (Übungen, Stimmgerät …) laufen ohne Reiter-Leiste
 // im Vollbild und kehren mit „Zurück“ zum Reiter zurück, von dem sie geöffnet wurden.
@@ -64,6 +65,7 @@ const EXERCISES = [
     tone: 'bg-emerald-500/20 text-emerald-500',
     items: [
       { view: 'hearing', icon: Ear, title: 'Nachspielen', text: 'Intervalle und Phrasen nach Gehör' },
+      { view: 'licks', icon: Flame, title: 'Metal-Licks', text: 'Sweeps, Läufe und Riffs im Tempo steigern' },
       { view: 'improv', icon: Sparkles, title: 'Improvisieren', text: 'Was spiele ich da? Live-Stufen und Auswertung' },
     ],
   },
@@ -303,6 +305,7 @@ export default function App() {
         {view === 'caged' && <CagedTrainerView settings={settings} update={update} progress={progress} setProgress={setProgress} onBack={back} />}
         {view === 'triads' && <TriadsView settings={settings} update={update} progress={progress} setProgress={setProgress} onBack={back} />}
         {view === 'hearing' && <HearingView settings={settings} update={update} progress={progress} setProgress={setProgress} onBack={back} />}
+        {view === 'licks' && <LicksView settings={settings} update={update} progress={progress} setProgress={setProgress} onBack={back} />}
         {view === 'arcade' && <ArcadeView settings={settings} update={update} progress={progress} setProgress={setProgress} onBack={back} />}
         {view === 'progress' && <ProgressView settings={settings} progress={progress} />}
         {view === 'tuner' && <TunerView settings={settings} update={update} />}
