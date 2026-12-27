@@ -19,6 +19,7 @@ Privates Projekt, **nicht** auf der Übersichtsseite der Lern-Apps eingetragen.
 | Tonarten-Übersicht (Griffbrett bis Bund 24) + Übung „Stufen finden“ | fertig (28.10.2026) |
 | Griffbrett waagerecht (dicke Saite unten, Punkte auf Saiten) + Querformat für Übungen | fertig (28.10.2026) |
 | CAGED-Ansicht (Tonarten → CAGED) + CAGED-Übung (Üben → CAGED) | fertig (28.10.2026), Praxistest steht aus |
+| Tagesrunde (Töne, Intervalle, CAGED in einer Session) | fertig (27.12.2026), Praxistest steht aus |
 | **Ausbaustufe 3:** Improvisieren – Live-Stufen, Lage-Schätzung, Auswertung Tonleiter/Modus | erste Version fertig (28.10.2026), Praxistest steht aus |
 
 ## Funktionen
@@ -30,8 +31,14 @@ Privates Projekt, **nicht** auf der Übersichtsseite der Lern-Apps eingetragen.
 - **Griffbrett waagerecht wie die Gitarre auf dem Schoß:** Sattel links, Bünde nach rechts, **dicke Saite unten, hohe E-Saite oben**. Saiten als Linien (unten dicker), Bundstäbchen, Lagenpunkte (3, 5, 7, 9, 12 doppelt …), Töne als farbige Punkte. Bei mehr als 12 Bünden zwei Hälften untereinander (0/1–12, 13–24).
 - **Querformat:** Die Übungen (Ton finden, Ein Ton, Challenge, Intervalle, Stufen finden) zeigen quer links die Aufgabe und rechts Griffbrett und Eingabe – ideal mit dem Handy quer auf dem Notenständer. Hochformat funktioniert weiterhin.
 
-### Start: Session „Ton finden“ (Kernübung)
-- Ein Tipp auf **Start**, Dauer 3 / 5 / 10 Minuten (Standard 5). Die App wählt jede Aufgabe selbst.
+### Start: Tagesrunde (`src/lib/daily.js`, `src/views/Daily.jsx`)
+- Ein Tipp auf **Start**, Dauer 3 / 5 / 10 Minuten (Standard 5). Drei Blöcke nacheinander: **Ton finden → Intervalle → CAGED**. Der Startknopf zeigt die Aufteilung.
+- **Zeitverteilung:** jeder Bereich mindestens 1 Minute, der Rest in 30-Sekunden-Schritten nach Zahl der fälligen Einheiten, gewichtet mit der typischen Dauer einer Aufgabe (5 / 10 / 20 s). Bei 3 Minuten also immer 1/1/1. In Drop-Stimmungen entfällt CAGED.
+- Zwischen den Blöcken 4 s Ansage, das Mikrofon läuft durch. „Zurück“ oder „Beenden“ beendet die ganze Runde. Wer auf Antippen umschaltet, behält das im nächsten Block; CAGED (nur mit Mikrofon) entfällt dann.
+- Eine gemeinsame Auswertung am Ende; zählt als eine Session. Lernstand und Freischaltung bleiben je Bereich getrennt.
+
+### Ton finden (Kernübung)
+- Teil der Tagesrunde oder einzeln über „Weitere Übungen“, Dauer wie dort. Die App wählt jede Aufgabe selbst.
 - Aufgabe groß, aus ca. 1 m lesbar: **„F auf der A-Saite“**. Du spielst, die App hört.
 - **Geprüft wird Tonklasse und Lage:** Der Ton muss auf genau dieser Saite im Bundbereich (0–12 bzw. 0–24) liegen. F2 statt F3 auf der A-Saite zählt also nicht. Bund 0 und 12 zählen beide.
 - Gemessen werden richtig/falsch und **Reaktionszeit** (Aufgabe sichtbar → stabil erkannter Ton).
@@ -52,7 +59,7 @@ Alle natürlichen Töne einer Saite (Bund 1–12) in zufälliger Reihenfolge auf
 ### Intervalle – Ausbaustufe 2 (`src/lib/intervals.js`, `src/views/Intervals.jsx`)
 Ein Grundton wird auf dem Griffbrett gezeigt (mit Name und Saite), gefragt ist z. B. **„♭3 · kleine Terz · eine Saite höher“** oder abwärts **„↓ ♭7 · Stufe ♭7 darunter · große Sekunde abwärts“**. Gespielt wird der Zielton; richtig ist nur **genau** dieser Ton (eine Oktave daneben zählt nicht).
 - **Richtung** auf der Startseite: aufwärts, abwärts oder beides (Standard). Abwärts ist die **Stufe** gemeint: „5 darunter“ = die 5 der tieferen Oktave, also eine Quarte tiefer; Saitenwechsel gleiche Saite, 1 oder 2 Saiten tiefer.
-- **Zielton benennen** (Auswahl Auto · Tippen · Kopf · Aus, Standard Auto): **Tippen** = vor dem Spielen den Namen des Zieltons aus 4 Antworten antippen (richtige Schreibweise über die Intervallnummer, z. B. große Terz über Es = G; Ablenker: gleicher Stammton mit anderem Vorzeichen, Nachbar-Stammton, enharmonisch). Die Aufgabe zählt nur als richtig, wenn Name **und** gespielter Ton stimmen. **Kopf** = Namen denken/sagen, spielen, danach wird er aufgedeckt (zählt nur der Ton). **Auto** = je Kombination Grundton + Intervall antippen, bis der Name 3× in Folge stimmte, danach Kopf mit ca. 20 % Stichproben zum Antippen; ein Fehler setzt zurück (gespeichert in `progress.intervals.names`).
+- **Zielton benennen** (Auswahl Auto · Tippen · Kopf · Aus, Standard Auto): **Tippen** = vor dem Spielen den Namen des Zieltons aus 4 Antworten antippen (richtige Schreibweise über die Intervallnummer, z. B. große Terz über Es = G; Ablenker: gleicher Stammton mit anderem Vorzeichen, Nachbar-Stammton, enharmonisch). **Name und Griff zählen getrennt:** Ein falscher Name setzt nur die Namens-Serie zurück, die Griff-Form wird allein nach dem gespielten Ton gewertet; die Aufgabe kommt mit demselben Grundton bald wieder. **Kopf** = Namen denken/sagen, spielen, danach wird er aufgedeckt (zählt nur der Ton). **Auto** = je Kombination Grundton + Intervall antippen, bis der Name 3× in Folge stimmte, danach Kopf mit ca. 20 % Stichproben zum Antippen; ein Fehler setzt zurück (gespeichert in `progress.intervals.names`).
 - **Grundton zuerst** (Standard an): erst den Grundton spielen, dann das Intervall – trainiert das Hören; die Reaktionszeit zählt ab dem Grundton. Ablauf mit beiden Optionen: Name tippen → Grundton → Zielton.
 - **Lerneinheit = Griff-Form:** Intervall (mit Vorzeichen, abwärts negativ) × Saitenwechsel × Bundabstand, Schlüssel `"<halbtöne>:<saiten>:<bünde>"`, z. B. `7:1:2`, `-5:-1:0`. Dadurch ist der Sonderfall G→H-Saite eine eigene Form (z. B. Quinte eine Saite höher: normal +2 Bünde, über G→H +3).
 - Nur Formen innerhalb einer Hand-Lage (Bundabstand ≤ 4), auf der gleichen Saite also bis zur großen Terz. In Standardstimmung je Richtung gut drei Dutzend Formen.
@@ -83,7 +90,7 @@ Ein Grundton wird auf dem Griffbrett gezeigt (mit Name und Saite), gefragt ist z
 ### CAGED (`src/lib/caged.js`, `src/views/Caged.jsx`, `src/views/CagedTrainer.jsx`)
 - Formen als Daten: offene Griffe C, A, G, E, D (Dur und Moll) mit Grundton und Lage-Fenster, verschoben um `shift` Bünde. Nur für Standardstimmung (7 Saiten: obere sechs); Drop-Stimmungen bekommen einen Hinweis.
 - **Ansicht** (Reiter Tonarten, Umschalter „Anzeigen · CAGED · Finden“): Grundton + Dur/Moll, Formen in Hals-Reihenfolge (z. B. C-Dur: C 0–3, A 2–5, G 4–8, E 7–10, D 9–13). Schichten **Griff · Arpeggio · Tonleiter** (Dur/Moll oder Pentatonik im Lage-Fenster). „Alle“ färbt jede Form fest ein (Überlappung → Form, deren Griff den Ton enthält, sonst nächstgelegene Lage); Einzelform mit Stufenfarben, Rest des Halses als kleine Punkte. Arpeggio/Tonleiter einer Form über „Muster spielen“ (`PatternRun`) üben, Bestzeit in `bests.patterns` (Schlüssel `caged:…`).
-- **Übung** (Üben → CAGED): Aufgabe „D-Dur · A-Form“, Lage selbst finden, Arpeggio der Form aufwärts spielen (tiefste Lage bis Bund 15, jeder Ton einmal; doppelte Töne zählen auf der höheren Saite). Schalter **Vom Grundton aus** (Standard aus): Grundton → höchster Ton → tiefster Ton → Grundton. Reaktionszeit = bis zum ersten richtigen Ton; Suchtöne davor zählen nicht. Richtig bei höchstens 1 Fehlton und ohne „Form zeigen“. Lerneinheit `<major|minor>:<Form>:<Tonklasse>` in `progress.caged`, Gruppen: Dur E+A → Dur C+G+D → Moll E+A → Moll C+G+D (Freischaltung 80 %/50 % wie überall).
+- **Übung** (Üben → CAGED): Aufgabe „D-Dur · A-Form“, Lage selbst finden, Arpeggio der Form aufwärts spielen (tiefste Lage bis Bund 15, jeder Ton einmal; doppelte Töne zählen auf der höheren Saite). Schalter **Vom Grundton aus** (Standard aus): Grundton → höchster Ton → tiefster Ton → Grundton. Reaktionszeit = bis zum ersten richtigen Ton; Suchtöne davor zählen nicht. Richtig bei höchstens 1 Fehlton und ohne „Form zeigen“. Schnell heißt hier ≤ 6 s, langsam > 15 s (sonst 3 s / 8 s), weil die Lage erst gefunden werden muss. Ein angefangenes Arpeggio darf nach Ablauf der Zeit bis zu 20 s zu Ende gespielt werden. Lerneinheit `<major|minor>:<Form>:<Tonklasse>` in `progress.caged`, Gruppen: Dur E+A → Dur C+G+D → Moll E+A → Moll C+G+D (Freischaltung 80 %/50 % wie überall).
 
 ### Tonlauf (`src/lib/arcade.js`, `src/views/Arcade.jsx`)
 Töne laufen auf ihrer Saite – waagerecht, dicke Saite unten wie auf dem Griffbrett – von rechts auf eine Trefferlinie links zu und müssen im richtigen Moment gespielt werden (wie beim Tab-Lesen).
@@ -159,7 +166,7 @@ src/
   App.jsx              Menü, Navigation, Datenhaltung (settings + progress), Theme
   index.js             Einstieg, Service-Worker-Registrierung
   tailwind-input.css   Tailwind, Farbvariablen (dunkel/hell), Safe Area
-  views/               Training (Session + Zusammenfassung), OneNote, Challenge, Arcade, Intervals, Scales, PatternRun, Improv, Progress,
+  views/               Daily (Tagesrunde), Training (Session + Zusammenfassung), OneNote, Challenge, Arcade, Intervals, Scales, PatternRun, Improv, Progress,
                        Tuner, Diagnose, Settings, Legal (Impressum & Datenschutz)
   ui/
     common.jsx         Card, Header, Segmented, LevelMeter, MicGate (Mikrofon-Zugang)
@@ -181,6 +188,7 @@ src/
     srs.js             Lerneinheiten, Leitner-Boxen mit Reaktionszeit, Fälligkeit
     curriculum.js      Gruppen, Freischaltung, aktive Positionen
     session.js         Aufgabenwahl, Prüflogik (Tonklasse + Lage)
+    daily.js           Tagesrunde: Fälliges je Bereich, Zeitverteilung
     stats.js           Übungstage, Wochenziel, Bestwerte, Meilensteine, Zusammenfassung
     arcade.js          „Tonlauf“: Tempo, Timing-Zonen, Punkte, Stufen, Tonvorrat
     intervals.js       Ausbaustufe 2: Intervall-Formen (auf/ab), Einführung, Aufgaben, Prüfung

@@ -121,6 +121,9 @@ export function shapeLabel(id) {
 // Richtig, wenn höchstens CAGED_MAX_MISSES falsche Töne dazwischen lagen.
 
 export const CAGED_MAX_MISSES = 1;
+/** Zeitgrenzen: eine Lage zu finden dauert länger als ein einzelner Ton (dort 3 s / 8 s). */
+export const CAGED_FAST_SEC = 6;
+export const CAGED_SLOW_SEC = 15;
 /** Höchster Bund für Aufgaben: der ganze CAGED-Kreis braucht mehr als 12 Bünde. */
 export const CAGED_FRET_LIMIT = 15;
 

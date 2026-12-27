@@ -61,7 +61,7 @@ export function FeedbackText({ feedback, strings, names, fretMax = 12 }) {
   );
 }
 
-export function TrainingView({ settings, update, progress, setProgress, onBack, onDone }) {
+export function TrainingView({ settings, update, progress, setProgress, onDone, block = null }) {
   const tuning = getTuning(settings.tuningId, settings.stringCount);
   const strings = tuning.strings;
   const names = namesOf(settings);
@@ -77,7 +77,7 @@ export function TrainingView({ settings, update, progress, setProgress, onBack, 
   }, []);
 
   const mic = useMicStatus();
-  const [inputMode, setInputMode] = useState('mic');
+  const [inputMode, setInputMode] = useState(block?.inputMode || 'mic');
   const [phase, setPhase] = useState('run');
   const [task, setTask] = useState(null);
   const [feedback, setFeedback] = useState(null);
@@ -85,7 +85,10 @@ export function TrainingView({ settings, update, progress, setProgress, onBack, 
   const [elapsed, setElapsed] = useState(0);
   const [summary, setSummary] = useState(null);
 
-  const durationMs = settings.sessionMinutes * 60000;
+  const durationMs = block ? block.durationMs : settings.sessionMinutes * 60000;
+  const blockRef = useRef(block);
+  blockRef.current = block;
+  const quitRef = useRef(false);
   const progressRef = useRef(progress);
   progressRef.current = progress;
   const elapsedRef = useRef(0);
@@ -98,6 +101,8 @@ export function TrainingView({ settings, update, progress, setProgress, onBack, 
   const taskId = useRef(0);
   const finishedRef = useRef(false);
 
+  const inputModeRef = useRef(inputMode);
+  inputModeRef.current = inputMode;
   const visible = inputMode === 'tap' || mic.status === 'running';
   const running = phase === 'run' && !paused && visible;
   useWakeLock(phase === 'run' && inputMode === 'tap');
@@ -108,7 +113,8 @@ export function TrainingView({ settings, update, progress, setProgress, onBack, 
     let last = performance.now();
     const id = setInterval(() => {
       const now = performance.now();
-      setElapsed((e) => e + (now - last));
+      const delta = now - last; // vorab berechnen: React führt die Funktion evtl. erst nach `last = now` aus
+      setElapsed((e) => e + delta);
       last = now;
     }, 250);
     return () => clearInterval(id);
@@ -122,7 +128,7 @@ export function TrainingView({ settings, update, progress, setProgress, onBack, 
     const results = resultsRef.current;
     const sec = Math.round(elapsedRef.current / 1000);
     let p = addPractice(progressRef.current, now, { sec });
-    if (results.length) p = { ...p, totals: { ...p.totals, sessions: p.totals.sessions + 1 } };
+    if (results.length && (!blockRef.current || blockRef.current.first)) p = { ...p, totals: { ...p.totals, sessions: p.totals.sessions + 1 } };
     const prevUnlocked = p.unlocked[tuning.id] || 1;
     const unlockedNow = computeUnlocked(groups, strings, fretMax, p.units, prevUnlocked);
     p = { ...p, unlocked: { ...p.unlocked, [tuning.id]: unlockedNow } };
@@ -131,7 +137,7 @@ export function TrainingView({ settings, update, progress, setProgress, onBack, 
     const ms = evaluateMilestones(p, strings, names, now);
     p = ms.progress;
     setProgress(() => p);
-    setSummary({
+    const result = {
       ...sessionSummary(results),
       sec,
       practiced: new Set(results.map((r) => r.key)).size,
@@ -140,7 +146,12 @@ export function TrainingView({ settings, update, progress, setProgress, onBack, 
       milestones: ms.newly,
       unlocked: settings.groupMode === 'manual' ? [] : groups.slice(prevUnlocked, unlockedNow).map((g) => groupLabel(g, strings, names)),
       todaySec: todaySeconds(p, now),
-    });
+    };
+    if (blockRef.current) {
+      blockRef.current.onDone(result, { quit: quitRef.current, inputMode: inputModeRef.current });
+      return;
+    }
+    setSummary(result);
     setPhase('summary');
   }, [groups, strings, fretMax, tuning.id, names, setProgress, settings.groupMode]);
 
@@ -195,6 +206,12 @@ export function TrainingView({ settings, update, progress, setProgress, onBack, 
     timerRef.current = setTimeout(nextTask, res.correct ? FEEDBACK_OK_MS : FEEDBACK_WRONG_MS);
   };
 
+  // Zurück/Beenden: in der Tagesrunde endet damit die ganze Runde
+  const quit = () => {
+    quitRef.current = true;
+    finish();
+  };
+
   const togglePause = () => {
     if (!paused) {
       clearTimeout(timerRef.current);
@@ -231,7 +248,7 @@ export function TrainingView({ settings, update, progress, setProgress, onBack, 
     <div>
       <Header
         title={fmtTime(remaining)}
-        onBack={finish}
+        onBack={quit}
         right={
           <div className="flex gap-2">
             <button
@@ -263,7 +280,7 @@ export function TrainingView({ settings, update, progress, setProgress, onBack, 
             <button onClick={togglePause} className="flex-1 py-4 rounded-2xl bg-indigo-600 border-2 border-indigo-400 font-black text-lg">
               Weiter
             </button>
-            <button onClick={finish} className="flex-1 py-4 rounded-2xl bg-slate-800 border-2 border-slate-700 font-bold flex items-center justify-center gap-2">
+            <button onClick={quit} className="flex-1 py-4 rounded-2xl bg-slate-800 border-2 border-slate-700 font-bold flex items-center justify-center gap-2">
               <Square className="w-4 h-4" /> Beenden
             </button>
           </div>

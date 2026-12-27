@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, createContext, useContext } from 'react';
 import { ChevronLeft, ChevronDown, ChevronRight, Mic, MicOff, Pause } from 'lucide-react';
 import { startMic, stopMic } from '../audio/mic.js';
 import { useMicStatus, useWakeLock } from './hooks.js';
@@ -96,10 +96,19 @@ const MIC_ERRORS = {
   unknown: { title: 'Mikrofon-Fehler', text: 'Das Mikrofon konnte nicht gestartet werden.' },
 };
 
+/** true: MicGate lässt das Mikrofon beim Verlassen an (Tagesrunde gibt es selbst frei). */
+export const KeepMic = createContext(false);
+
 export function MicGate({ settings, update, children, onTapMode }) {
   const mic = useMicStatus();
   useWakeLock(mic.status === 'running');
-  useEffect(() => () => stopMic(), []);
+  const keep = useContext(KeepMic);
+  useEffect(
+    () => () => {
+      if (!keep) stopMic();
+    },
+    [keep],
+  );
 
   if (mic.status === 'running') return children;
 

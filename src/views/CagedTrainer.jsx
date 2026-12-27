@@ -6,11 +6,11 @@ import { Pause, Play, Square, Check, X, Eye, Unlock, SkipForward } from 'lucide-
 import { noteName, pcName } from '../lib/notes.js';
 import { getTuning } from '../lib/tunings.js';
 import { getScale, keyName, degreeLabel, degreeRole } from '../lib/scales.js';
-import { applyAnswer, status, FAST_SEC } from '../lib/srs.js';
+import { applyAnswer, status } from '../lib/srs.js';
 import { createSession, pickTask, advanceSession } from '../lib/session.js';
 import { addPractice, improvements, sessionSummary, fmtSec } from '../lib/stats.js';
 import {
-  CAGED_GROUPS, CAGED_MAX_MISSES, cagedBase, cagedUnits, computeCagedUnlocked, cagedUnlockProgress, makeCagedTask, parseCagedKey,
+  CAGED_GROUPS, CAGED_MAX_MISSES, CAGED_FAST_SEC, CAGED_SLOW_SEC, cagedBase, cagedUnits, computeCagedUnlocked, cagedUnlockProgress, makeCagedTask, parseCagedKey,
 } from '../lib/caged.js';
 import { startMic } from '../audio/mic.js';
 import { useMicStatus } from '../ui/hooks.js';
@@ -19,6 +19,7 @@ import { Fretboard, MicAnswer, ProgressBar, Legend, STATUS_STYLE, STATUS_LABEL, 
 
 const FEEDBACK_OK_MS = 1800;
 const FEEDBACK_WRONG_MS = 3500;
+const OVERTIME_MS = 20000;
 const ROLE_STYLE = {
   root: 'bg-amber-400 text-amber-950 ring-2 ring-amber-200',
   third: 'bg-emerald-500 text-emerald-950',
@@ -135,7 +136,8 @@ export function CagedTrainerView({ settings, update, progress, setProgress, onBa
   );
 }
 
-function CagedSession({ settings, update, progress, setProgress, onAgain, onHome }) {
+/** block: Teil der Tagesrunde (Dauer, onDone statt eigener Zusammenfassung) */
+export function CagedSession({ settings, update, progress, setProgress, onAgain, onHome, block = null }) {
   const tuning = getTuning(settings.tuningId, settings.stringCount);
   const strings = tuning.strings;
   const names = namesOf(settings);
@@ -156,7 +158,10 @@ function CagedSession({ settings, update, progress, setProgress, onAgain, onHome
   const [summary, setSummary] = useState(null);
   const [armId, setArmId] = useState({ id: 0, shownAt: 0 });
 
-  const durationMs = settings.sessionMinutes * 60000;
+  const durationMs = block ? block.durationMs : settings.sessionMinutes * 60000;
+  const blockRef = useRef(block);
+  blockRef.current = block;
+  const quitRef = useRef(false);
   const progressRef = useRef(progress);
   progressRef.current = progress;
   const elapsedRef = useRef(0);
@@ -177,7 +182,8 @@ function CagedSession({ settings, update, progress, setProgress, onAgain, onHome
     let last = performance.now();
     const id = setInterval(() => {
       const now = performance.now();
-      setElapsed((e) => e + (now - last));
+      const delta = now - last; // vorab berechnen: React führt die Funktion evtl. erst nach `last = now` aus
+      setElapsed((e) => e + delta);
       last = now;
     }, 250);
     return () => clearInterval(id);
@@ -195,16 +201,21 @@ function CagedSession({ settings, update, progress, setProgress, onAgain, onHome
     const now = Date.now();
     const results = resultsRef.current;
     let p = addPractice(progressRef.current, now, { sec: Math.round(elapsedRef.current / 1000) });
-    if (results.length) p = { ...p, totals: { ...p.totals, sessions: p.totals.sessions + 1 } };
+    if (results.length && (!blockRef.current || blockRef.current.first)) p = { ...p, totals: { ...p.totals, sessions: p.totals.sessions + 1 } };
     const prev = p.caged.unlocked || 1;
     const nowUnlocked = computeCagedUnlocked(p.caged.units, prev);
     p = { ...p, caged: { ...p.caged, unlocked: nowUnlocked } };
     setProgress(() => p);
-    setSummary({
+    const result = {
       ...sessionSummary(results),
       improved: improvements(beforeRef.current, p.caged.units),
       unlocked: CAGED_GROUPS.slice(prev, nowUnlocked).map((g) => g.label),
-    });
+    };
+    if (blockRef.current) {
+      blockRef.current.onDone(result, { quit: quitRef.current });
+      return;
+    }
+    setSummary(result);
     setPhase('summary');
   }, [setProgress]);
 
@@ -235,15 +246,22 @@ function CagedSession({ settings, update, progress, setProgress, onAgain, onHome
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (phase === 'run' && elapsed >= durationMs && !feedback) finish();
-  }, [elapsed, durationMs, feedback, phase, finish]);
+    // Ein angefangenes Arpeggio darf zu Ende gespielt werden
+    const over = elapsed >= durationMs + (index > 0 ? OVERTIME_MS : 0);
+    if (phase === 'run' && over && !feedback) finish();
+  }, [elapsed, durationMs, feedback, phase, finish, index]);
+
+  // Suchzeit beginnt erst, wenn die Aufgabe wirklich zu sehen ist (Mikrofon-Start, Ende der Pause)
+  useEffect(() => {
+    if (running && task && !feedback && firstAt.current == null) rearm(performance.now());
+  }, [running]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const complete = (ok, gaveUp = false) => {
     const now = Date.now();
     const correct = ok && !gaveUp;
     const rt = firstAt.current == null || gaveUp ? null : (firstAt.current - armId.shownAt) / 1000;
     setProgress((p) => {
-      const u = { ...p.caged.units, [task.key]: applyAnswer(p.caged.units[task.key], { correct, rt, mode: 'mic', now }) };
+      const u = { ...p.caged.units, [task.key]: applyAnswer(p.caged.units[task.key], { correct, rt, mode: 'mic', now, fastSec: CAGED_FAST_SEC, slowSec: CAGED_SLOW_SEC }) };
       return addPractice({ ...p, caged: { ...p.caged, units: u } }, now, { answers: 1, correct: correct ? 1 : 0 });
     });
     sessionRef.current = advanceSession(sessionRef.current, task, correct);
@@ -271,6 +289,12 @@ function CagedSession({ settings, update, progress, setProgress, onAgain, onHome
     }
     setIndex(index + 1);
     rearm();
+  };
+
+  // Zurück/Beenden: in der Tagesrunde endet damit die ganze Runde
+  const quit = () => {
+    quitRef.current = true;
+    finish();
   };
 
   const togglePause = () => {
@@ -359,7 +383,7 @@ function CagedSession({ settings, update, progress, setProgress, onAgain, onHome
     <div>
       <Header
         title={fmtTime(remaining)}
-        onBack={finish}
+        onBack={quit}
         right={
           <button onClick={togglePause} aria-label={paused ? 'Weiter' : 'Pause'} className="w-12 h-12 rounded-2xl bg-slate-900 border-2 border-slate-800 flex items-center justify-center">
             {paused ? <Play className="w-6 h-6" /> : <Pause className="w-6 h-6" />}
@@ -376,7 +400,7 @@ function CagedSession({ settings, update, progress, setProgress, onAgain, onHome
             <button onClick={togglePause} className="flex-1 py-4 rounded-2xl bg-indigo-600 border-2 border-indigo-400 text-white font-black text-lg">
               Weiter
             </button>
-            <button onClick={finish} className="flex-1 py-4 rounded-2xl bg-slate-800 border-2 border-slate-700 font-bold flex items-center justify-center gap-2">
+            <button onClick={quit} className="flex-1 py-4 rounded-2xl bg-slate-800 border-2 border-slate-700 font-bold flex items-center justify-center gap-2">
               <Square className="w-4 h-4" /> Beenden
             </button>
           </div>
@@ -411,7 +435,7 @@ function CagedSession({ settings, update, progress, setProgress, onAgain, onHome
                           {feedback.correct ? `${task.shape}-Form` : feedback.gaveUp ? 'Lösung' : hinted ? 'Mit Hilfe' : 'Zu viele Fehltöne'}
                         </span>
                         {feedback.correct && feedback.rt != null && (
-                          <span className={`text-xl font-bold tabular ${feedback.rt <= FAST_SEC ? 'text-emerald-300' : 'text-slate-400'}`}>{fmtSec(feedback.rt)}</span>
+                          <span className={`text-xl font-bold tabular ${feedback.rt <= CAGED_FAST_SEC ? 'text-emerald-300' : 'text-slate-400'}`}>{fmtSec(feedback.rt)}</span>
                         )}
                       </div>
                       <p className="text-slate-300 mt-1">

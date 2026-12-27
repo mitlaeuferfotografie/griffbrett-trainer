@@ -46,7 +46,7 @@ const NAME_OPTIONS = [
 
 const NAME_HELP = {
   auto: `Antippen, bis du den Namen ${NAME_KNOWN}× in Folge richtig hattest – dann im Kopf, mit gelegentlichen Stichproben.`,
-  tap: 'Vor dem Spielen den Namen des Zieltons antippen. Zählt nur, wenn Name und Ton stimmen.',
+  tap: 'Vor dem Spielen den Namen des Zieltons antippen. Name und Griff zählen getrennt.',
   head: 'Namen im Kopf (oder laut) sagen, spielen – danach wird er aufgedeckt.',
   off: 'Nur die Griff-Form spielen.',
 };
@@ -209,7 +209,8 @@ export function IntervalsView({ settings, update, progress, setProgress, onBack 
   );
 }
 
-function IntervalSession({ settings, update, progress, setProgress, onAgain, onHome }) {
+/** block: Teil der Tagesrunde (Dauer, Eingabeart, onDone statt eigener Zusammenfassung) */
+export function IntervalSession({ settings, update, progress, setProgress, onAgain, onHome, block = null }) {
   const tuning = getTuning(settings.tuningId, settings.stringCount);
   const strings = tuning.strings;
   const names = namesOf(settings);
@@ -226,7 +227,7 @@ function IntervalSession({ settings, update, progress, setProgress, onAgain, onH
   );
 
   const mic = useMicStatus();
-  const [inputMode, setInputMode] = useState('mic');
+  const [inputMode, setInputMode] = useState(block?.inputMode || 'mic');
   const [phase, setPhase] = useState('run');
   const [task, setTask] = useState(null);
   const [feedback, setFeedback] = useState(null);
@@ -234,7 +235,10 @@ function IntervalSession({ settings, update, progress, setProgress, onAgain, onH
   const [elapsed, setElapsed] = useState(0);
   const [summary, setSummary] = useState(null);
 
-  const durationMs = settings.sessionMinutes * 60000;
+  const durationMs = block ? block.durationMs : settings.sessionMinutes * 60000;
+  const blockRef = useRef(block);
+  blockRef.current = block;
+  const quitRef = useRef(false);
   const progressRef = useRef(progress);
   progressRef.current = progress;
   const elapsedRef = useRef(0);
@@ -246,6 +250,8 @@ function IntervalSession({ settings, update, progress, setProgress, onAgain, onH
   const lastMidiRef = useRef(null);
   const taskId = useRef(0);
   const finishedRef = useRef(false);
+  const namesRef = useRef({ asked: 0, ok: 0 });
+  const nameRetry = useRef({}); // Form → Grundton, dessen Zielton falsch benannt wurde
   const [stage, setStage] = useState('target'); // 'name' | 'root' | 'target'
   const [namePick, setNamePick] = useState(null); // { name, ok }
   const [rootHint, setRootHint] = useState(false);
@@ -261,7 +267,8 @@ function IntervalSession({ settings, update, progress, setProgress, onAgain, onH
     let last = performance.now();
     const id = setInterval(() => {
       const now = performance.now();
-      setElapsed((e) => e + (now - last));
+      const delta = now - last; // vorab berechnen: React führt die Funktion evtl. erst nach `last = now` aus
+      setElapsed((e) => e + delta);
       last = now;
     }, 250);
     return () => clearInterval(id);
@@ -275,24 +282,30 @@ function IntervalSession({ settings, update, progress, setProgress, onAgain, onH
     const results = resultsRef.current;
     const sec = Math.round(elapsedRef.current / 1000);
     let p = addPractice(progressRef.current, now, { sec });
-    if (results.length) p = { ...p, totals: { ...p.totals, sessions: p.totals.sessions + 1 } };
+    if (results.length && (!blockRef.current || blockRef.current.first)) p = { ...p, totals: { ...p.totals, sessions: p.totals.sessions + 1 } };
     const prevUnlocked = p.intervals.unlocked[tuning.id] || 1;
     const unlockedNow = computeIntervalUnlocked(strings, p.intervals.units, prevUnlocked, dir);
     p = { ...p, intervals: { ...p.intervals, unlocked: { ...p.intervals.unlocked, [tuning.id]: unlockedNow } } };
     const ms = evaluateMilestones(p, strings, names, now);
     p = ms.progress;
     setProgress(() => p);
-    setSummary({
+    const result = {
       ...sessionSummary(results),
       improved: improvements(beforeRef.current, p.intervals.units),
       unlocked: INTERVAL_GROUPS.slice(prevUnlocked, unlockedNow).map((g) => g.label),
       milestones: ms.newly,
-    });
+      names: namesRef.current,
+    };
+    if (blockRef.current) {
+      blockRef.current.onDone(result, { quit: quitRef.current, inputMode: inputModeRef.current });
+      return;
+    }
+    setSummary(result);
     setPhase('summary');
   }, [strings, names, tuning.id, setProgress, dir]);
 
   const make = useCallback(
-    (str, shape, kind) => ({ ...makeIntervalTask(str, shape, fretMax), kind }),
+    (str, shape, kind) => ({ ...makeIntervalTask(str, shape, fretMax, Math.random, kind === 'retry' ? nameRetry.current[shape.key] : null), kind }),
     [fretMax],
   );
 
@@ -328,6 +341,7 @@ function IntervalSession({ settings, update, progress, setProgress, onAgain, onH
   const pickName = (c) => {
     if (!task || stage !== 'name' || feedback) return;
     setNamePick({ name: c.name, ok: c.correct });
+    namesRef.current = { asked: namesRef.current.asked + 1, ok: namesRef.current.ok + (c.correct ? 1 : 0) };
     recordName(task.nameKey, c.correct);
     setStage(rootFirst && inputModeRef.current === 'mic' ? 'root' : 'target');
     taskId.current += 1;
@@ -372,20 +386,29 @@ function IntervalSession({ settings, update, progress, setProgress, onAgain, onH
     if (!task || feedback || phase !== 'run') return;
     const now = Date.now();
     const played = midi == null ? { correct: false, playedFret: null, creditKey: task.key } : judgeInterval(strings, task, midi);
-    // Mit „Zielton benennen“ zählt die Aufgabe nur als richtig, wenn auch der Name stimmte
+    // Name und Griff zählen getrennt: Ein falscher Name setzt nur die Namens-Serie zurück, nicht die Form.
+    // Die Aufgabe kommt dann mit demselben Grundton bald wieder.
     const nameWrong = task.nameMode === 'tap' && !(namePick && namePick.ok);
     if (task.nameMode === 'tap' && !namePick) recordName(task.nameKey, false); // Lösung gezeigt, ohne zu benennen
-    const res = { ...played, playedOk: played.correct, nameWrong, correct: played.correct && !nameWrong };
+    const res = { ...played, nameWrong };
+    if (nameWrong) nameRetry.current[task.key] = { rootString: task.rootString, rootFret: task.rootFret };
+    else delete nameRetry.current[task.key];
     const rt = midi == null ? null : rtMs / 1000;
     setProgress((p) => {
       const units = { ...p.intervals.units, [res.creditKey]: applyAnswer(p.intervals.units[res.creditKey], { correct: res.correct, rt, mode, now }) };
       return addPractice({ ...p, intervals: { ...p.intervals, units } }, now, { answers: 1, correct: res.correct ? 1 : 0 });
     });
-    sessionRef.current = advanceSession(sessionRef.current, task, res.correct);
+    sessionRef.current = advanceSession(sessionRef.current, task, res.correct && !nameWrong);
     resultsRef.current.push({ key: res.creditKey, correct: res.correct, rt, mode });
     if (midi != null) lastMidiRef.current = midi;
     setFeedback({ ...res, rt, midi });
-    timerRef.current = setTimeout(nextTask, !res.correct ? FEEDBACK_WRONG_MS : task.nameMode === 'head' ? FEEDBACK_HEAD_MS : FEEDBACK_OK_MS);
+    timerRef.current = setTimeout(nextTask, !res.correct || nameWrong ? FEEDBACK_WRONG_MS : task.nameMode === 'head' ? FEEDBACK_HEAD_MS : FEEDBACK_OK_MS);
+  };
+
+  // Zurück/Beenden: in der Tagesrunde endet damit die ganze Runde
+  const quit = () => {
+    quitRef.current = true;
+    finish();
   };
 
   const togglePause = () => {
@@ -433,6 +456,11 @@ function IntervalSession({ settings, update, progress, setProgress, onAgain, onH
           ) : (
             <p className="text-slate-300 text-sm">„Sitzt“ braucht schnelle Antworten an mehreren Tagen – der Fortschritt zeigt sich über die nächsten Sessions.</p>
           )}
+          {summary.names.asked > 0 && (
+            <p className="text-slate-300 text-sm mt-3">
+              Zielton richtig benannt: {summary.names.ok} von {summary.names.asked}
+            </p>
+          )}
           {summary.unlocked.length > 0 && (
             <p className="mt-3 flex items-center gap-2 text-indigo-300 font-bold">
               <Unlock className="w-5 h-5" /> Neu freigeschaltet: {summary.unlocked.join(', ')}
@@ -474,7 +502,7 @@ function IntervalSession({ settings, update, progress, setProgress, onAgain, onH
     <div>
       <Header
         title={fmtTime(remaining)}
-        onBack={finish}
+        onBack={quit}
         right={
           <div className="flex gap-2">
             <button
@@ -510,7 +538,7 @@ function IntervalSession({ settings, update, progress, setProgress, onAgain, onH
             <button onClick={togglePause} className="flex-1 py-4 rounded-2xl bg-indigo-600 border-2 border-indigo-400 text-white font-black text-lg">
               Weiter
             </button>
-            <button onClick={finish} className="flex-1 py-4 rounded-2xl bg-slate-800 border-2 border-slate-700 font-bold flex items-center justify-center gap-2">
+            <button onClick={quit} className="flex-1 py-4 rounded-2xl bg-slate-800 border-2 border-slate-700 font-bold flex items-center justify-center gap-2">
               <Square className="w-4 h-4" /> Beenden
             </button>
           </div>
@@ -519,7 +547,7 @@ function IntervalSession({ settings, update, progress, setProgress, onAgain, onH
         <Split
           left={
           visible && task && (
-            <Card className={`py-5 ${feedback ? (feedback.correct ? 'border-emerald-500' : 'border-orange-500') : ''}`}>
+            <Card className={`py-5 ${feedback ? (feedback.correct && !feedback.nameWrong ? 'border-emerald-500' : 'border-orange-500') : ''}`}>
               <div className="text-center mb-4 min-h-[8.5rem]">
                 {!feedback ? (
                   <>
@@ -578,23 +606,20 @@ function IntervalSession({ settings, update, progress, setProgress, onAgain, onH
                   <p className="text-slate-300 mt-1">
                     {task.targetName} = {iv.down ? `Stufe ${iv.degree} unter` : `${iv.name} über`} {task.rootName}
                   </p>
+                  {feedback.nameWrong && (
+                    <p className="text-orange-300 font-bold mt-1">Griff richtig, Name falsch: {task.targetName}, nicht {namePick?.name}</p>
+                  )}
                   </div>
                 ) : (
                   <div className="pt-6">
                     <div className="flex items-center justify-center gap-3 text-orange-400">
                       <X className="w-10 h-10" strokeWidth={3} />
-                      <span className="text-3xl font-black">{feedback.midi == null ? 'Lösung' : feedback.playedOk ? 'Name falsch' : 'Daneben'}</span>
+                      <span className="text-3xl font-black">{feedback.midi == null ? 'Lösung' : 'Daneben'}</span>
                     </div>
-                    {feedback.playedOk ? (
-                      <p className="text-slate-300 mt-1">
-                        Richtig gespielt – der Zielton heißt <span className="font-black text-slate-50">{task.targetName}</span> ({iv.down ? `Stufe ${iv.degree} unter` : `${iv.name} über`} {task.rootName}), nicht {namePick?.name}.
-                      </p>
-                    ) : (
                     <p className="text-slate-300 mt-1">
                       {feedback.midi != null && <>Gespielt: {noteName(feedback.midi, names, { octave: true })} · </>}
                       Gesucht: {task.targetName}{octaveOf(task.targetMidi)} ({stringName(strings, task.string, names)}, Bund {task.fret})
                     </p>
-                    )}
                   </div>
                 )}
               </div>

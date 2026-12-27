@@ -139,8 +139,9 @@ export function intervalUnlockProgress(strings, units, unlocked, dir = 'both') {
 /**
  * Konkrete Aufgabe zu einer Form: zufälliger Grundton (Saite + Bund), sodass Grund- und
  * Zielton im Bereich 1 … fretMax liegen (keine Leersaiten, damit beide sichtbar sind).
+ * root: { rootString, rootFret } legt den Grundton fest (Wiederholung nach falschem Namen).
  */
-export function makeIntervalTask(strings, shape, fretMax, rand = Math.random) {
+export function makeIntervalTask(strings, shape, fretMax, rand = Math.random, root = null) {
   const options = [];
   for (const s of shape.rootStrings) {
     for (let f = 1; f <= fretMax; f++) {
@@ -149,7 +150,8 @@ export function makeIntervalTask(strings, shape, fretMax, rand = Math.random) {
     }
   }
   if (!options.length) return null;
-  const o = options[Math.floor(rand() * options.length)];
+  const same = root && options.find((x) => x.rootString === root.rootString && x.rootFret === root.rootFret);
+  const o = same || options[Math.floor(rand() * options.length)];
   const rootMidi = strings[o.rootString] + o.rootFret;
   return {
     key: shape.key,

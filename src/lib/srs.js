@@ -47,17 +47,18 @@ export function newUnit(now) {
 
 /**
  * Wertet eine Antwort aus. Gibt eine neue Einheit zurück (keine Mutation).
- * answer: { correct, rt (Sekunden | null), mode: 'mic' | 'tap', now }
+ * answer: { correct, rt (Sekunden | null), mode: 'mic' | 'tap', now, fastSec, slowSec }
+ * fastSec/slowSec: eigene Zeitgrenzen für Übungen, die mehr Orientierung brauchen (CAGED).
  */
-export function applyAnswer(unit, { correct, rt = null, mode = 'mic', now }) {
+export function applyAnswer(unit, { correct, rt = null, mode = 'mic', now, fastSec = FAST_SEC, slowSec = SLOW_SEC }) {
   const u = { ...(unit || newUnit(now)) };
   const day = dayKey(now);
   let box = u.box;
   if (!correct) {
     box = Math.max(1, box - 2);
-  } else if (rt != null && rt > SLOW_SEC) {
+  } else if (rt != null && rt > slowSec) {
     box = Math.max(1, box - 1);
-  } else if (rt != null && rt <= FAST_SEC) {
+  } else if (rt != null && rt <= fastSec) {
     const cap = mode === 'tap' ? TAP_MAX_BOX : MAX_BOX;
     const canPromote = box < WIRD_BOX || u.lastPromoDay !== day;
     if (canPromote && box < cap) {

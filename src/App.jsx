@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  Gauge, Activity, Settings, Play, BarChart3, Layers, Timer, HardDriveDownload, ArrowLeftToLine, Shapes, Music, Ellipsis, Shield, Smartphone, Sparkles, Grid3x3,
+  Gauge, Activity, Settings, Play, BarChart3, Layers, Timer, HardDriveDownload, ArrowLeftToLine, Shapes, Music, Ellipsis, Shield, Smartphone, Sparkles, Grid3x3, Target,
 } from 'lucide-react';
 import { startMic } from './audio/mic.js';
 import { getTuning, tuningNotes } from './lib/tunings.js';
 import { loadData, saveData, isStandalone, isIOS, requestPersistence } from './lib/storage.js';
+import { dailyLoads, planDaily } from './lib/daily.js';
 import { todaySeconds, weekDays, WEEK_GOAL_DAYS, needsBackup } from './lib/stats.js';
 import { BUILD, namesOf, ListRow, TabBar } from './ui/common.jsx';
 import { Ring } from './ui/board.jsx';
@@ -14,6 +15,7 @@ import { DiagnoseView } from './views/Diagnose.jsx';
 import { SettingsView } from './views/Settings.jsx';
 import { LegalModal } from './views/Legal.jsx';
 import { TrainingView } from './views/Training.jsx';
+import { DailyView } from './views/Daily.jsx';
 import { OneNoteView } from './views/OneNote.jsx';
 import { ChallengeView } from './views/Challenge.jsx';
 import { ProgressView, UnlockCard } from './views/Progress.jsx';
@@ -47,6 +49,7 @@ function Menu({ settings, update, progress, go, onExport, onSnooze }) {
   const today = todaySeconds(progress, now);
   const goal = settings.sessionMinutes * 60;
   const week = weekDays(progress, now);
+  const plan = planDaily(dailyLoads({ settings, progress, tuning, now }), settings.sessionMinutes);
   return (
     <div>
       <div className="mb-4 mt-2">
@@ -108,13 +111,14 @@ function Menu({ settings, update, progress, go, onExport, onSnooze }) {
       <div className="landscape:grid landscape:grid-cols-2 landscape:gap-3">
         <div>
           <div className="rounded-3xl border-2 border-indigo-400 bg-indigo-600 text-white p-5 mb-3">
-            <button onClick={() => go('train', true)} className="w-full flex items-center gap-4 text-left active:scale-[0.98] transition-transform">
+            <button onClick={() => go('daily', true)} className="w-full flex items-center gap-4 text-left active:scale-[0.98] transition-transform">
               <div className="w-16 h-16 rounded-2xl bg-indigo-500 flex items-center justify-center flex-shrink-0">
                 <Play className="w-9 h-9" fill="currentColor" />
               </div>
               <div className="flex-1">
                 <div className="text-3xl font-black">Start</div>
-                <div className="text-indigo-100">Ton finden · {settings.sessionMinutes} Minuten</div>
+                <div className="text-indigo-100 font-bold">Tagesrunde · {settings.sessionMinutes} Minuten</div>
+                <div className="text-indigo-100 text-sm">{plan.map((b) => `${b.label} ${String(b.sec / 60).replace('.', ',')}′`).join(' · ')}</div>
               </div>
             </button>
             <div className="flex gap-2 mt-4">
@@ -153,6 +157,7 @@ function Menu({ settings, update, progress, go, onExport, onSnooze }) {
         <div>
           <p className="text-xs uppercase tracking-widest text-slate-400 font-bold mb-2 ml-1">Weitere Übungen</p>
           <div className="rounded-3xl border-2 border-slate-800 bg-slate-900 overflow-hidden divide-y divide-slate-800 mb-3">
+            <ListRow icon={Target} title="Ton finden" text="Nur Töne auf dem Griffbrett" onClick={() => go('train', true)} />
             <ListRow icon={Sparkles} title="Improvisieren" text="Was spiele ich da? Live-Stufen und Auswertung" onClick={() => go('improv')} />
             <ListRow icon={Shapes} title="Intervalle" text="Griff-Formen vom Grundton aus" onClick={() => go('intervals')} />
             <ListRow icon={Grid3x3} title="CAGED" text="Akkord in einer Form finden, Arpeggio spielen" onClick={() => go('caged')} />
@@ -218,7 +223,7 @@ export default function App() {
   // Mikrofon direkt im Tipp starten (iOS verlangt eine Nutzergeste), sofern schon erklärt
   const go = (v, needsMic) => {
     if (needsMic && settings.micExplained) startMic();
-    if (v === 'train') setRunKey((k) => k + 1);
+    if (v === 'train' || v === 'daily') setRunKey((k) => k + 1);
     if (TAB_IDS.includes(v)) setTab(v);
     setView(v);
     window.scrollTo(0, 0);
@@ -244,6 +249,9 @@ export default function App() {
           />
         )}
         {view === 'more' && <More go={go} onPrivacy={() => setPrivacy(true)} />}
+        {view === 'daily' && (
+          <DailyView key={runKey} settings={settings} update={update} progress={progress} setProgress={setProgress} onAgain={() => go('daily', true)} onMenu={back} />
+        )}
         {view === 'train' && (
           <TrainingView
             key={runKey}
@@ -251,7 +259,6 @@ export default function App() {
             update={update}
             progress={progress}
             setProgress={setProgress}
-            onBack={back}
             onDone={{ again: () => go('train', true), menu: back }}
           />
         )}
