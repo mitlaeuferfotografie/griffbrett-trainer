@@ -1,77 +1,61 @@
 // Metal-Licks: Sweeps, Läufe, Riffs. Auswahl → Lick ansehen und Tonart wählen → üben (PatternRun
 // mit Metronom, Tab und Anhören). Gemerkt wird das höchste saubere Tempo je Lick, unabhängig von der Tonart.
-import React, { useState } from 'react';
-import { ChevronRight, Play, Trophy } from 'lucide-react';
+// Oder mehrere Licks ankreuzen und nacheinander üben (LickQueue).
+import React, { useEffect, useState } from 'react';
+import { Check, ChevronLeft, ChevronRight, ListChecks, Play, Trophy } from 'lucide-react';
 import { pcName } from '../lib/notes.js';
 import { getTuning } from '../lib/tunings.js';
-import { getScale, keyName, degreeLabel } from '../lib/scales.js';
+import { getScale, keyName } from '../lib/scales.js';
 import { SUBDIVISIONS } from '../lib/metronome.js';
-import { LICKS, LICK_GROUPS, LEVELS, getLick, buildLick, lickRange, lickRoots, lickKey, lickBest } from '../lib/licks.js';
-import { startMic } from '../audio/mic.js';
-import { Card, Header, Segmented, SelectField, Split, namesOf } from '../ui/common.jsx';
+import { LICKS, LICK_GROUPS, LEVELS, getLick, buildLick, lickRange, lickRoots, lickKey, lickBest, lickLabel, lickQueue } from '../lib/licks.js';
+import { startMic, stopMic } from '../audio/mic.js';
+import { Card, Header, KeepMic, Segmented, SelectField, Split, namesOf } from '../ui/common.jsx';
 import { Fretboard } from '../ui/board.jsx';
 import { Tab } from '../ui/tab.jsx';
 import { PatternRun } from './PatternRun.jsx';
 
 const START_BPM = 60;
 
+/** Lick in der gemerkten Tonart auf der aktiven Stimmung, samt Überschrift. */
+function prepare(lick, settings) {
+  const tuning = getTuning(settings.tuningId, settings.stringCount);
+  const scale = getScale(lick.scaleId);
+  const roots = lickRoots(lick);
+  const chosen = settings.lickRoots?.[lick.id];
+  const built = buildLick(lick, tuning.strings, roots.includes(chosen) ? chosen : lick.root);
+  const prefer = settings.accidentals === 'sharp' ? 'sharp' : 'flat';
+  const named = lick.chord ? { ...scale, id: 'chord', short: lick.chord } : scale;
+  const title = `${keyName(built.rootPc, named, settings.naming, prefer)} · Bund ${built.from}–${built.to}`;
+  return { tuning, strings: tuning.strings, names: namesOf(settings), scale, roots, built, title };
+}
+
 export function LicksView({ settings, update, progress, setProgress, onBack }) {
   const [openId, setOpenId] = useState(null);
   const [run, setRun] = useState(false);
-  const [metro, setMetro] = useState(null); // Metronom je Lick, getrennt von „Muster spielen“
+  const [queue, setQueue] = useState(null); // ids der Auswahl, während sie geübt wird
+  const [picking, setPicking] = useState(false); // Liste zum Ankreuzen, bleibt nach der Runde offen
   const lick = getLick(openId);
+  const data = { settings, update, progress, setProgress };
 
   const go = (id) => {
     setOpenId(id);
     setRun(false);
     window.scrollTo(0, 0);
   };
+  const startQueue = () => {
+    if (settings.micExplained) startMic();
+    setQueue(lickQueue(settings.lickPicks, settings.lickMixed));
+    window.scrollTo(0, 0);
+  };
 
-  if (!lick) return <LickList settings={settings} update={update} progress={progress} onOpen={go} onBack={onBack} />;
+  if (queue) return <LickQueue ids={queue} {...data} onDone={() => setQueue(null)} />;
+  if (!lick) return <LickList settings={settings} update={update} progress={progress} onOpen={go} onStart={startQueue} picking={picking} setPicking={setPicking} onBack={onBack} />;
+  if (run) return <LickRun lick={lick} {...data} heading="Lick üben" onBack={() => setRun(false)} />;
 
-  const tuning = getTuning(settings.tuningId, settings.stringCount);
-  const strings = tuning.strings;
-  const names = namesOf(settings);
-  const scale = getScale(lick.scaleId);
-  const roots = lickRoots(lick);
-  const chosen = settings.lickRoots?.[lick.id];
-  const built = buildLick(lick, strings, roots.includes(chosen) ? chosen : lick.root);
-  const prefer = settings.accidentals === 'sharp' ? 'sharp' : 'flat';
-  const title = `${keyName(built.rootPc, scale, settings.naming, prefer)} · Bund ${built.from}–${built.to}`;
+  const { strings, names, scale, roots, built, title } = prepare(lick, settings);
   const best = lickBest(progress, lick);
-
-  if (run) {
-    return (
-      <PatternRun
-        settings={{ ...settings, ...metro }}
-        update={(patch) => {
-          // Tempo und Notenwert gehören zum Lick, alles andere (z. B. Klick an/aus) in die Einstellungen
-          const { metroOn, metroBpm, metroSub, ...rest } = patch;
-          const own = Object.fromEntries(Object.entries({ metroOn, metroBpm, metroSub }).filter(([, v]) => v !== undefined));
-          if (Object.keys(own).length) setMetro((m) => ({ ...m, ...own }));
-          if (Object.keys(rest).length) update(rest);
-        }}
-        progress={progress}
-        setProgress={setProgress}
-        strings={strings}
-        names={names}
-        tuningId={tuning.id}
-        rootPc={built.rootPc}
-        scale={scale}
-        pattern={{ notes: built.notes }}
-        sequence={built.seq}
-        range={lickRange(built)}
-        bestKey={lickKey(lick.id)}
-        heading="Lick üben"
-        title={`${lick.title} · ${title}`}
-        onBack={() => setRun(false)}
-      />
-    );
-  }
-
   const start = () => {
     if (settings.micExplained) startMic();
-    setMetro({ metroOn: true, metroBpm: best ?? START_BPM, metroSub: lick.per });
     setRun(true);
     window.scrollTo(0, 0);
   };
@@ -94,7 +78,7 @@ export function LicksView({ settings, update, progress, setProgress, onBack }) {
               size="md"
               cell={(s, f) => {
                 const n = built.notes.find((t) => t.string === s && t.fret === f);
-                return n && { className: n.semis === 0 ? 'bg-amber-400 text-amber-950' : 'bg-indigo-500 text-white', label: degreeLabel(scale, n.semis) };
+                return n && { className: n.semis === 0 ? 'bg-amber-400 text-amber-950' : 'bg-indigo-500 text-white', label: lickLabel(lick, scale, n.semis) };
               }}
             />
             <Tab strings={strings} names={names} seq={built.seq} per={lick.per} />
@@ -135,25 +119,134 @@ export function LicksView({ settings, update, progress, setProgress, onBack }) {
   );
 }
 
-function LickList({ settings, update, progress, onOpen, onBack }) {
+/** Ein Lick üben. Tempo und Notenwert gehören zum Lick und ändern „Muster spielen“ nicht. */
+function LickRun({ lick, settings, update, progress, setProgress, heading, onBack, footer }) {
+  const [metro, setMetro] = useState(() => ({ metroOn: true, metroBpm: lickBest(progress, lick) ?? START_BPM, metroSub: lick.per }));
+  const { tuning, strings, names, scale, built, title } = prepare(lick, settings);
+  return (
+    <PatternRun
+      settings={{ ...settings, ...metro }}
+      update={(patch) => {
+        const { metroOn, metroBpm, metroSub, ...rest } = patch;
+        const own = Object.fromEntries(Object.entries({ metroOn, metroBpm, metroSub }).filter(([, v]) => v !== undefined));
+        if (Object.keys(own).length) setMetro((m) => ({ ...m, ...own }));
+        if (Object.keys(rest).length) update(rest);
+      }}
+      progress={progress}
+      setProgress={setProgress}
+      strings={strings}
+      names={names}
+      tuningId={tuning.id}
+      rootPc={built.rootPc}
+      scale={scale}
+      pattern={{ notes: built.notes }}
+      sequence={built.seq}
+      range={lickRange(built)}
+      labelOf={(n) => lickLabel(lick, scale, n.semis)}
+      bestKey={lickKey(lick.id)}
+      heading={heading}
+      title={`${lick.title} · ${title}`}
+      onBack={onBack}
+      footer={footer}
+    />
+  );
+}
+
+/** Ausgewählte Licks nacheinander üben; das Mikrofon bleibt dazwischen offen. */
+function LickQueue({ ids, onDone, ...data }) {
+  const [pos, setPos] = useState(0);
+  useEffect(() => () => stopMic(), []);
+  const move = (to) => {
+    setPos(to);
+    window.scrollTo(0, 0);
+  };
+  const last = pos === ids.length - 1;
+  const footer = (done) => (
+    <div className="flex gap-2 mt-3">
+      <button
+        onClick={() => move(pos - 1)}
+        disabled={pos === 0}
+        aria-label="Vorheriges Lick"
+        className="w-14 flex-shrink-0 rounded-2xl bg-slate-900 border-2 border-slate-800 flex items-center justify-center disabled:opacity-40"
+      >
+        <ChevronLeft className="w-5 h-5" />
+      </button>
+      <button
+        onClick={() => (last ? onDone() : move(pos + 1))}
+        className={`flex-1 min-w-0 py-3 px-3 rounded-2xl border-2 font-bold flex items-center justify-center gap-1 ${done ? 'bg-indigo-600 border-indigo-400 text-white' : 'bg-slate-900 border-slate-800'}`}
+      >
+        <span className="truncate">{last ? 'Auswahl beenden' : `Weiter: ${getLick(ids[pos + 1]).title}`}</span>
+        {!last && <ChevronRight className="w-5 h-5 flex-shrink-0" />}
+      </button>
+    </div>
+  );
+  return (
+    <KeepMic.Provider value={true}>
+      <LickRun key={ids[pos]} lick={getLick(ids[pos])} {...data} heading={`Lick ${pos + 1} von ${ids.length}`} onBack={onDone} footer={footer} />
+    </KeepMic.Provider>
+  );
+}
+
+function LickList({ settings, update, progress, onOpen, onStart, picking, setPicking, onBack }) {
   const group = LICK_GROUPS.some((g) => g.id === settings.lickGroup) ? settings.lickGroup : LICK_GROUPS[0].id;
   const items = LICKS.filter((l) => l.group === group);
   const subs = [...new Set(items.map((l) => l.sub))];
+  const picks = lickQueue(settings.lickPicks);
+  const setPicks = (ids) => update({ lickPicks: ids });
+  const toggle = (id) => setPicks(picks.includes(id) ? picks.filter((x) => x !== id) : [...picks, id]);
   return (
     <div>
-      <Header title="Metal-Licks" onBack={onBack} />
+      <Header
+        title="Metal-Licks"
+        onBack={onBack}
+        right={
+          <button
+            onClick={() => setPicking(!picking)}
+            aria-pressed={picking}
+            className={`h-12 px-4 rounded-2xl border-2 font-bold text-sm flex items-center gap-2 ${picking ? 'bg-indigo-600 border-indigo-400 text-white' : 'bg-slate-900 border-slate-800 text-slate-300'}`}
+          >
+            <ListChecks className="w-5 h-5" /> Auswählen
+          </button>
+        }
+      />
       <Segmented options={LICK_GROUPS.map((g) => ({ value: g.id, label: g.label }))} value={group} onChange={(v) => update({ lickGroup: v })} />
+      {picking && <p className="text-sm text-slate-400 mt-3">Kreuze an, was du üben willst. Die Licks kommen dann nacheinander dran.</p>}
       <div className="mt-4 landscape:columns-2 landscape:gap-3">
-        {subs.map((sub) => (
-          <section key={sub} className="mb-4 break-inside-avoid">
-            <h2 className="text-xs uppercase tracking-widest text-slate-400 font-bold mb-2 ml-1">{sub}</h2>
-            <div className="rounded-3xl border-2 border-slate-800 bg-slate-900 overflow-hidden divide-y divide-slate-800">
-              {items
-                .filter((l) => l.sub === sub)
-                .map((l) => {
+        {subs.map((sub) => {
+          const inSub = items.filter((l) => l.sub === sub);
+          const all = inSub.every((l) => picks.includes(l.id));
+          const subIds = inSub.map((l) => l.id);
+          return (
+            <section key={sub} className="mb-4 break-inside-avoid">
+              <div className="flex items-end justify-between mb-2 mx-1">
+                <h2 className="text-xs uppercase tracking-widest text-slate-400 font-bold">{sub}</h2>
+                {picking && (
+                  <button
+                    onClick={() => setPicks(all ? picks.filter((id) => !subIds.includes(id)) : [...new Set([...picks, ...subIds])])}
+                    aria-label={`${sub}: ${all ? 'keine' : 'alle'} auswählen`}
+                    className="text-sm font-bold text-indigo-300 pl-6 py-1 -my-1"
+                  >
+                    {all ? 'Keine' : 'Alle'}
+                  </button>
+                )}
+              </div>
+              <div className="rounded-3xl border-2 border-slate-800 bg-slate-900 overflow-hidden divide-y divide-slate-800">
+                {inSub.map((l) => {
                   const best = lickBest(progress, l);
+                  const on = picks.includes(l.id);
                   return (
-                    <button key={l.id} onClick={() => onOpen(l.id)} className="w-full flex items-center gap-3 px-4 py-3.5 text-left active:bg-slate-800/60 transition-colors">
+                    <button
+                      key={l.id}
+                      onClick={() => (picking ? toggle(l.id) : onOpen(l.id))}
+                      role={picking ? 'checkbox' : undefined}
+                      aria-checked={picking ? on : undefined}
+                      className="w-full flex items-center gap-3 px-4 py-3.5 text-left active:bg-slate-800/60 transition-colors"
+                    >
+                      {picking && (
+                        <span className={`w-6 h-6 flex-shrink-0 rounded-lg border-2 flex items-center justify-center ${on ? 'bg-indigo-600 border-indigo-400 text-white' : 'border-slate-600'}`}>
+                          {on && <Check className="w-4 h-4" strokeWidth={3} />}
+                        </span>
+                      )}
                       <span className="flex-1 min-w-0">
                         <span className="block font-black">{l.title}</span>
                         <span className="block text-sm text-slate-400">{LEVELS[l.level]}</span>
@@ -163,15 +256,35 @@ function LickList({ settings, update, progress, onOpen, onBack }) {
                           <Trophy className="w-3.5 h-3.5 text-indigo-400" /> {best}
                         </span>
                       )}
-                      <ChevronRight className="w-5 h-5 text-slate-500 flex-shrink-0" />
+                      {!picking && <ChevronRight className="w-5 h-5 text-slate-500 flex-shrink-0" />}
                     </button>
                   );
                 })}
-            </div>
-          </section>
-        ))}
+              </div>
+            </section>
+          );
+        })}
       </div>
       <p className="text-xs text-slate-500 text-center">Zahl = höchstes sauberes Tempo (BPM). Zählt nicht im Lernstand.</p>
+      {picking && picks.length > 0 && (
+        <div className="sticky bottom-3 mt-4 p-3 landscape:p-2 rounded-3xl landscape:flex landscape:gap-2 bg-slate-900 border-2 border-slate-700 shadow-xl">
+          <div className="landscape:flex-1">
+            <Segmented
+              options={[{ value: false, label: 'Der Reihe nach' }, { value: true, label: 'Gemischt' }]}
+              value={settings.lickMixed}
+              onChange={(v) => update({ lickMixed: v })}
+            />
+          </div>
+          <div className="flex gap-2 mt-2 landscape:mt-0 landscape:flex-1">
+            <button onClick={() => setPicks([])} className="px-4 rounded-2xl bg-slate-950 border-2 border-slate-800 text-slate-300 font-bold text-sm">
+              Leeren
+            </button>
+            <button onClick={onStart} className="flex-1 py-3 rounded-2xl bg-indigo-600 border-2 border-indigo-400 text-white font-black flex items-center justify-center gap-2">
+              <Play className="w-5 h-5" fill="currentColor" /> {picks.length === 1 ? '1 Lick' : `${picks.length} Licks`} üben
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

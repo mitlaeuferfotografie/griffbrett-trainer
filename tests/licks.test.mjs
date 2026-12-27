@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LICKS, LICK_FRET_MAX, buildLick, lickRoots, lickRange, getLick } from '../src/lib/licks.js';
+import { LICKS, LICK_FRET_MAX, buildLick, lickRoots, lickRange, getLick, lickLabel, lickQueue } from '../src/lib/licks.js';
 import { TUNINGS, getTuning } from '../src/lib/tunings.js';
 import { getScale } from '../src/lib/scales.js';
 import { createFollower } from '../src/audio/follow.js';
@@ -40,9 +40,27 @@ test('Sweep-Formen enthalten genau die Akkordtöne; es gibt Sweeps über 3, 5 un
   }
 });
 
+test('Akkordfarben über 3 Saiten: Töne und Stufennamen', () => {
+  const want = { aug: '1 3 ♯5', sus2: '1 2 5', sus4: '1 4 5', m7: '1 ♭3 5 ♭7', maj7: '1 3 5 7', dom7: '1 3 5 ♭7', m7b5: '1 ♭3 ♭5 ♭7' };
+  for (const [id, labels] of Object.entries(want)) {
+    const l = getLick(`sw3-${id}`);
+    const semis = [...new Set(buildLick(l, STD).seq.map((n) => n.semis))].sort((a, b) => a - b);
+    assert.equal(semis.map((s) => lickLabel(l, getScale(l.scaleId), s)).join(' '), labels, id);
+  }
+});
+
+test('Auswahl üben: Listenreihenfolge oder gemischt, jedes Lick einmal', () => {
+  const picks = ['sw6-min', 'gibt-es-nicht', 'sw3-min', 'sw5-min'];
+  assert.deepEqual(lickQueue(picks), ['sw3-min', 'sw5-min', 'sw6-min']);
+  const mixed = lickQueue(picks, true, () => 0);
+  assert.notDeepEqual(mixed, lickQueue(picks));
+  assert.deepEqual([...mixed].sort(), ['sw3-min', 'sw5-min', 'sw6-min']);
+});
+
 test('Umkehrungen beginnen auf Terz bzw. Quinte; Akkordfolge wechselt alle 8 Töne', () => {
   const first = (id) => buildLick(getLick(id), STD).seq[0].semis;
   assert.deepEqual(['sw5-min-i1', 'sw5-min-i2', 'sw5-maj-i1', 'sw5-maj-i2'].map(first), [3, 7, 4, 7]);
+  assert.deepEqual(['sw3-min-i1', 'sw3-min-i2', 'sw3-maj-i1', 'sw3-maj-i2'].map(first), [3, 7, 4, 7]);
   const { seq } = buildLick(getLick('sw5-prog'), STD);
   const chords = [0, 8, 16, 24].map((i) => [...new Set(seq.slice(i, i + 8).map((n) => n.midi % 12))].sort((a, b) => a - b));
   assert.deepEqual(chords, [[0, 4, 9], [0, 5, 9], [2, 5, 9], [4, 8, 11]]); // a-Moll, F-Dur, d-Moll, E-Dur

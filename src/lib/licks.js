@@ -7,7 +7,12 @@
 // Riffs (`low`) liegen auf der tiefsten Saite der aktiven Stimmung und sind nicht verschiebbar:
 // Sie leben von der Leersaite.
 //
+// Akkordfarben: `chord` = Akkordname statt Tonleiter in der Überschrift, `labels` = abweichende
+// Stufennamen je Halbtonabstand (z. B. ♯5 statt ♭6).
+//
 // Zwei gleiche Töne direkt nacheinander vermeiden: Die Erkennung hört sie als einen.
+import { degreeLabel } from './scales.js';
+
 const STD = [40, 45, 50, 55, 59, 64];
 export const LICK_FRET_MAX = 22;
 
@@ -48,6 +53,42 @@ export const LICKS = [
   { id: 'sw3-prog', group: 'sweep', sub: '3 Saiten', level: 2, title: 'Neoklassische Akkordfolge', scaleId: 'minor', root: 9, per: 3,
     tab: '3/14 2/13 1/12 1/17 1/12 2/13 3/14 2/15 1/13 1/17 1/13 2/15 3/12 2/12 1/10 1/15 1/10 2/12 3/12 2/13 1/12 1/15 1/12 2/13 3/14',
     tip: 'Vier Dreiklänge: Mollgrundakkord, Subdominante, dann ♭VII und ♭III in Dur.' },
+  { id: 'sw3-min-i1', group: 'sweep', sub: '3 Saiten · Umkehrungen', level: 2, title: 'Moll, 3 Saiten ab der Terz', scaleId: 'minor', root: 9, per: 3,
+    tab: times('3/17 2/17 1/17 1/20 1/17 2/17', 3, '3/17'),
+    tip: 'Alle drei Saiten im selben Bund: ein Finger rollt ab, der kleine Finger greift oben.' },
+  { id: 'sw3-min-i2', group: 'sweep', sub: '3 Saiten · Umkehrungen', level: 1, title: 'Moll, 3 Saiten ab der Quinte', scaleId: 'minor', root: 9, per: 3,
+    tab: times('3/9 2/10 1/8 1/12 1/8 2/10', 3, '3/9'),
+    tip: 'Jeder Ton hat seinen eigenen Finger, kein Abrollen nötig.' },
+  { id: 'sw3-maj-i1', group: 'sweep', sub: '3 Saiten · Umkehrungen', level: 2, title: 'Dur, 3 Saiten ab der Terz', scaleId: 'major', root: 9, per: 3,
+    tab: times('3/18 2/17 1/17 1/21 1/17 2/17', 3, '3/18'),
+    tip: 'H- und hohe E-Saite im selben Bund abrollen, oben weit strecken.' },
+  { id: 'sw3-maj-i2', group: 'sweep', sub: '3 Saiten · Umkehrungen', level: 1, title: 'Dur, 3 Saiten ab der Quinte', scaleId: 'major', root: 9, per: 3,
+    tab: times('3/9 2/10 1/9 1/12 1/9 2/10', 3, '3/9'),
+    tip: 'Kompakte Form, gut für schnelle Akkordwechsel.' },
+  { id: 'sw3-neck', group: 'sweep', sub: '3 Saiten · Umkehrungen', level: 3, title: 'Moll durch alle drei Lagen', scaleId: 'minor', root: 9, per: 4,
+    tab: '3/9 2/10 1/8 1/12 1/17 1/12 2/13 3/14 3/17 2/17 1/17 1/20 1/17 2/17 3/17 3/14 2/13 1/12 1/17 1/12 1/8 2/10 3/9 2/10',
+    tip: 'Ab der Quinte hoch, Grundform runter, ab der Terz hoch und zurück. Die Lagenwechsel auf der hohen E- und der G-Saite rutschen.' },
+  { id: 'sw3-aug', group: 'sweep', sub: '3 Saiten · Akkordfarben', level: 2, title: 'Übermäßig', scaleId: 'phrygian-dom', root: 9, per: 3, chord: 'übermäßig', labels: { 8: '♯5' },
+    tab: times('3/14 2/14 1/13 1/17 1/13 2/14', 3, '3/14'),
+    tip: 'Spannung vor der Auflösung. Die Form wiederholt sich alle vier Bünde.' },
+  { id: 'sw3-sus2', group: 'sweep', sub: '3 Saiten · Akkordfarben', level: 2, title: 'sus2', scaleId: 'major', root: 9, per: 3, chord: 'sus2',
+    tab: times('3/14 2/12 1/12 1/17 1/12 2/12', 3, '3/14'),
+    tip: 'Offen und schwebend, weder Dur noch Moll. H- und hohe E-Saite abrollen.' },
+  { id: 'sw3-sus4', group: 'sweep', sub: '3 Saiten · Akkordfarben', level: 2, title: 'sus4', scaleId: 'major', root: 9, per: 3, chord: 'sus4',
+    tab: times('3/14 2/15 1/12 1/17 1/12 2/15', 3, '3/14'),
+    tip: 'Löst sich in die Dur- oder Moll-Form auf: nur der Ton auf der H-Saite wandert.' },
+  { id: 'sw3-m7', group: 'sweep', sub: '3 Saiten · Akkordfarben', level: 1, title: 'Moll mit Septime (m7)', scaleId: 'minor', root: 9, per: 3, chord: 'm7',
+    tab: times('3/14 2/13 1/12 1/15 1/12 2/13', 3, '3/14'),
+    tip: 'Wie die Moll-Form, oben die kleine Septime statt des Grundtons. Weniger Streckung.' },
+  { id: 'sw3-maj7', group: 'sweep', sub: '3 Saiten · Akkordfarben', level: 2, title: 'Dur mit großer Septime (maj7)', scaleId: 'major', root: 9, per: 3, chord: 'maj7',
+    tab: times('3/14 2/14 1/12 1/16 1/12 2/14', 3, '3/14'),
+    tip: 'Wie die Dur-Form, oben einen Halbton unter dem Grundton.' },
+  { id: 'sw3-dom7', group: 'sweep', sub: '3 Saiten · Akkordfarben', level: 1, title: 'Dominantseptakkord (7)', scaleId: 'mixolydian', root: 9, per: 3, chord: '7',
+    tab: times('3/14 2/14 1/12 1/15 1/12 2/14', 3, '3/14'),
+    tip: 'Zieht zum Akkord eine Quinte tiefer, gut als Übergang.' },
+  { id: 'sw3-m7b5', group: 'sweep', sub: '3 Saiten · Akkordfarben', level: 2, title: 'Halbvermindert (m7♭5)', scaleId: 'locrian', root: 9, per: 3, chord: 'm7♭5',
+    tab: times('3/14 2/13 1/11 1/15 1/11 2/13', 3, '3/14'),
+    tip: 'Zweite Stufe in Moll. Unten wie die verminderte Form, oben die kleine Septime.' },
   { id: 'sw5-min', group: 'sweep', sub: '5 Saiten', level: 2, title: 'Moll, 5 Saiten', scaleId: 'minor', root: 9, per: 4,
     tab: upDown('5/12 5/15 4/14 3/14 2/13 1/12 1/17'),
     tip: 'Die Standardform schlechthin. Hammer-on auf der A-Saite, dann ein Abschlag durch, oben ein Pull-off.' },
@@ -178,12 +219,28 @@ export function buildLick(lick, strings, rootPc = lick.root) {
   return { rootPc: root, seq, notes, from: Math.min(...frets), to: Math.max(...frets) };
 }
 
+/** Stufenname eines Tons im Lick. */
+export function lickLabel(lick, scale, semis) {
+  return lick.labels?.[semis] ?? degreeLabel(scale, semis);
+}
+
 /** Sichtbarer Ausschnitt des Griffbretts: ein Bund Rand, mindestens 8 Bünde. */
 export function lickRange({ from, to }) {
   let lo = Math.max(0, from - 1);
   const hi = Math.min(24, Math.max(to + 1, lo + 7));
   lo = Math.min(lo, hi - 7);
   return [lo, hi];
+}
+
+/** Reihenfolge für „Auswahl üben“: wie in der Liste oder gemischt; unbekannte ids fallen weg. */
+export function lickQueue(picks, mixed = false, rnd = Math.random) {
+  const ids = LICKS.map((l) => l.id).filter((id) => picks.includes(id));
+  if (!mixed) return ids;
+  for (let i = ids.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+  }
+  return ids;
 }
 
 export const lickKey = (id) => `lick:${id}`;

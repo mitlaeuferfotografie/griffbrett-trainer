@@ -83,7 +83,8 @@ Ein Grundton wird auf dem Griffbrett gezeigt (mit Name und Saite), gefragt ist z
 - Aufgezeichnet werden nur erkannte Tonhöhen mit Zeitpunkt, kein Audio. Zählt nicht im Lernstand (nur Übungszeit). Einstimmig spielen; Begleitung nur über Kopfhörer.
 
 ### Metal-Licks (`src/lib/licks.js`, `src/views/Licks.jsx`, `src/ui/tab.jsx`)
-- 29 Licks in drei Gruppen: **Sweeps** (3, 5 und 6 Saiten: Moll, Dur, vermindert, Umkehrungen über 5 Saiten, Akkordfolgen, Tapping), **Läufe** (Sequenzen, 3NPS, phrygisch-dominant, ungarisch Moll), **Riffs** (Pedalton auf der tiefsten Saite, passt sich der Stimmung an). Verbreitete Bausteine des Genres, keine Stellen aus Songs.
+- 41 Licks in drei Gruppen: **Sweeps** (3, 5 und 6 Saiten: Moll, Dur, vermindert, Umkehrungen über 3 und 5 Saiten, Akkordfarben (übermäßig, sus, Septakkorde) über 3 Saiten, Akkordfolgen, Tapping), **Läufe** (Sequenzen, 3NPS, phrygisch-dominant, ungarisch Moll), **Riffs** (Pedalton auf der tiefsten Saite, passt sich der Stimmung an). Verbreitete Bausteine des Genres, keine Stellen aus Songs.
+- **Auswählen:** Licks (einzeln oder ganze Abschnitte) ankreuzen und nacheinander üben, der Reihe nach oder gemischt. Die Auswahl bleibt gespeichert (`settings.lickPicks`), das Mikrofon bleibt zwischen den Licks offen.
 - Daten in Tab-Schreibweise („5/12“ = A-Saite, 12. Bund), gerechnet mit der Tonhöhe: gilt für 6 und 7 Saiten und Drop-Stimmungen. In (fast) alle Tonarten verschiebbar, Bund 1–22.
 - Ablauf: Liste → Lick ansehen, Grundton wählen → **Üben** mit `PatternRun` (mitlaufende Tabulatur, **Anhören** im eingestellten Tempo, Metronom). Bestwert je Lick unabhängig von der Tonart: `bests.patternTempo["lick:<id>:<Töne pro Schlag>"]`. Zählt nicht im Lernstand.
 - Keine direkten Tonwiederholungen in den Licks (die Erkennung hört sie als einen Ton). Powerchords und Tremolo sind deshalb nicht dabei.

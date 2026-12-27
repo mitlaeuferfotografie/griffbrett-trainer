@@ -20,7 +20,8 @@ import { Fretboard, SequenceListener } from '../ui/board.jsx';
 
 // Auch für CAGED (Arpeggio/Tonleiter einer Form): bestKey, heading und labelOf von außen.
 // Licks geben eine eigene Tonfolge mit (`sequence`), dazu Tab, Ausschnitt (`range`) und Anhören.
-export function PatternRun({ settings, update, progress, setProgress, strings, names, tuningId, rootPc, scale, nps, position, pattern, title, onBack, bestKey, heading = 'Muster spielen', labelOf, sequence, range }) {
+// footer(done): Zusatz unter der Aufgabe, z. B. weiter zum nächsten Lick der Auswahl.
+export function PatternRun({ settings, update, progress, setProgress, strings, names, tuningId, rootPc, scale, nps, position, pattern, title, onBack, bestKey, heading = 'Muster spielen', labelOf, sequence, range, footer }) {
   const seq = sequence || patternSequence(pattern);
   const key = bestKey || patternKey(tuningId, rootPc, scale.id, nps, position);
   const label = (n) => (labelOf ? labelOf(n) : degreeLabel(scale, n.semis));
@@ -216,6 +217,7 @@ export function PatternRun({ settings, update, progress, setProgress, strings, n
       <MicGate settings={settings} update={update}>
         <Split
           left={
+            <>
             <Card className={`py-6 text-center ${result ? (result.timing && !result.timing.clean ? 'border-amber-400' : 'border-emerald-500') : miss != null ? 'border-orange-500' : ''}`}>
               {demo != null ? (
                 <>
@@ -277,6 +279,8 @@ export function PatternRun({ settings, update, progress, setProgress, strings, n
               )}
               {beat != null && <BeatDots beat={beat} />}
             </Card>
+            {footer?.(!!result)}
+            </>
           }
           right={
             <>

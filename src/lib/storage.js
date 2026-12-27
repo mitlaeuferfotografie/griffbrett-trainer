@@ -32,6 +32,8 @@ export const DEFAULT_SETTINGS = {
   metroSound: true, // Klick hörbar (sonst nur Anzeige)
   lickGroup: 'sweep', // Licks: zuletzt gewählte Gruppe
   lickRoots: {}, // Licks: gewählter Grundton je Lick (Tonklasse)
+  lickPicks: [], // Licks: angekreuzte Licks für „Auswahl üben“
+  lickMixed: false, // Auswahl in zufälliger Reihenfolge
   improvRoot: 'auto', // Improvisieren: 'auto' oder Tonklasse
   improvPosition: 'auto', // Improvisieren: bevorzugte Lage 'auto' | 'low' | 'mid' | 'high'
   cagedRoot: 0, // CAGED: Grundton (Tonklasse)
