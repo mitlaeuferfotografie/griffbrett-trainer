@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LICKS, LICK_FRET_MAX, buildLick, lickRoots, lickRange, getLick, lickLabel, lickQueue, loopSlots } from '../src/lib/licks.js';
+import { LICKS, LICK_FRET_MAX, buildLick, lickRoots, lickRange, getLick, lickLabel, lickQueue, loopSlots, lickVariants, sweepStrings, rememberLick } from '../src/lib/licks.js';
 import { TUNINGS, getTuning } from '../src/lib/tunings.js';
 import { getScale } from '../src/lib/scales.js';
 import { createFollower } from '../src/audio/follow.js';
@@ -47,6 +47,23 @@ test('Akkordfarben über 3 Saiten: Töne und Stufennamen', () => {
     const semis = [...new Set(buildLick(l, STD).seq.map((n) => n.semis))].sort((a, b) => a - b);
     assert.equal(semis.map((s) => lickLabel(l, getScale(l.scaleId), s)).join(' '), labels, id);
   }
+});
+
+test('Lagen einer Form: Grundform zuerst, gleiche Gruppe; Sweeps nach Saiten filterbar', () => {
+  assert.deepEqual(lickVariants(getLick('sw5-maj-i2')).map((l) => l.id), ['sw5-maj', 'sw5-maj-i1', 'sw5-maj-i2']);
+  assert.deepEqual(lickVariants(getLick('sw6-min')).map((l) => l.id), ['sw6-min']);
+  for (const l of LICKS) {
+    if (l.of) assert.ok(l.pos && !getLick(l.of).of && getLick(l.of).sub === l.sub, l.id);
+    if (l.group === 'sweep') assert.ok([3, 5, 6].includes(sweepStrings(l)), l.id);
+  }
+  const rows = (n) => LICKS.filter((l) => sweepStrings(l) === n && !l.of).length;
+  assert.deepEqual([3, 5, 6].map(rows), [12, 6, 5]);
+});
+
+test('Zuletzt geübt: neuestes zuerst, je Form einmal, höchstens drei', () => {
+  let r = [];
+  for (const id of ['sw3-min', 'sw5-min', 'sw3-min-i1', 'run-pent', 'rf-neo']) r = rememberLick(r, id);
+  assert.deepEqual(r, ['rf-neo', 'run-pent', 'sw3-min-i1']);
 });
 
 test('Schleife beim Anhören: ganze Schläge, gerade Anzahl', () => {

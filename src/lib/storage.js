@@ -31,7 +31,9 @@ export const DEFAULT_SETTINGS = {
   metroSub: 2, // Töne pro Schlag (1–4)
   metroSound: true, // Klick hörbar (sonst nur Anzeige)
   lickGroup: 'sweep', // Licks: zuletzt gewählte Gruppe
-  lickRoots: {}, // Licks: gewählter Grundton je Lick (Tonklasse)
+  lickStrings: 3, // Sweeps: Filter nach Saitenzahl (3, 5, 6)
+  lickRecent: [], // Licks: zuletzt geübt, neuestes zuerst
+  lickRoots: {}, // Licks: gewählter Grundton je Form (Tonklasse)
   lickLoop: false, // Licks anhören: in Schleife
   lickPicks: [], // Licks: angekreuzte Licks für „Auswahl üben“
   lickMixed: false, // Auswahl in zufälliger Reihenfolge

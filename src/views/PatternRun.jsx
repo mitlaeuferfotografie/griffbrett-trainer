@@ -4,7 +4,7 @@
 // Mit Metronom: vier Schläge einzählen, dann im Tempo spielen; bewertet wird die Gleichmäßigkeit,
 // gemerkt das höchste sauber gespielte Tempo je Muster und Notenwert.
 import React, { useState, useRef, useEffect } from 'react';
-import { Timer, Trophy, RotateCcw, Play, Plus, Minus, Volume2, VolumeX } from 'lucide-react';
+import { Timer, Trophy, RotateCcw, Play, Plus, Minus, Volume2, Settings2 } from 'lucide-react';
 import { noteName } from '../lib/notes.js';
 import { degreeLabel } from '../lib/scales.js';
 import { patternSequence, patternKey } from '../lib/patterns.js';
@@ -15,7 +15,7 @@ import { playSequence, stopPlayback } from '../audio/player.js';
 import { Tab } from '../ui/tab.jsx';
 import { SUBDIVISIONS, COUNT_IN, stepMs, clampBpm, maxBpm, rateTiming } from '../lib/metronome.js';
 import { useMicStatus } from '../ui/hooks.js';
-import { Card, Header, MicGate, Split, Segmented } from '../ui/common.jsx';
+import { Card, Header, MicGate, Split, Segmented, Collapsible } from '../ui/common.jsx';
 import { Fretboard, SequenceListener } from '../ui/board.jsx';
 
 // Auch für CAGED (Arpeggio/Tonleiter einer Form): bestKey, heading und labelOf von außen.
@@ -230,7 +230,11 @@ export function PatternRun({ settings, update, progress, setProgress, strings, n
               ) : metro && beat == null ? (
                 <>
                   <p className="text-slate-400 text-sm">Metronom · {SUBDIVISIONS.find((x) => x.value === sub)?.label}</p>
-                  <p className="text-6xl font-black tabular my-1">{bpm} <span className="text-2xl text-slate-400">BPM</span></p>
+                  <div className="flex items-center justify-between gap-2 my-1">
+                    <TempoButton label="5 BPM langsamer" icon={Minus} onClick={() => setMetro({ metroBpm: bpm - 5 })} disabled={clampBpm(bpm - 5, sub) === bpm} />
+                    <p className="text-6xl font-black tabular">{bpm} <span className="text-xl text-slate-400">BPM</span></p>
+                    <TempoButton label="5 BPM schneller" icon={Plus} onClick={() => setMetro({ metroBpm: bpm + 5 })} disabled={clampBpm(bpm + 5, sub) === bpm} />
+                  </div>
                   <button onClick={() => startMetro()} className="mt-3 px-8 py-4 rounded-2xl bg-indigo-600 border-2 border-indigo-400 text-white font-black text-xl inline-flex items-center gap-2">
                     <Play className="w-6 h-6" fill="currentColor" /> Start
                   </button>
@@ -284,7 +288,12 @@ export function PatternRun({ settings, update, progress, setProgress, strings, n
                 <Volume2 className="w-5 h-5 text-indigo-400" /> {demo != null ? 'Stopp' : 'Anhören'}
               </button>
             )}
-            {footer?.(!!result)}
+            {beat != null && (
+              <button onClick={restart} className="w-full mt-3 py-3 rounded-2xl bg-slate-900 border-2 border-slate-800 font-bold">
+                Metronom stoppen
+              </button>
+            )}
+            {beat == null && footer?.(!!result)}
             </>
           }
           right={
@@ -306,14 +315,12 @@ export function PatternRun({ settings, update, progress, setProgress, strings, n
                   onWrong={onWrong}
                 />
               )}
-              {beat != null ? (
-                <button onClick={restart} className="w-full mt-3 py-3 rounded-2xl bg-slate-900 border-2 border-slate-800 font-bold">
-                  Metronom stoppen
-                </button>
-              ) : (
-                (!result || metro) && <MetroSettings on={metro} bpm={bpm} sub={sub} sound={settings.metroSound} onChange={setMetro} />
+              {beat == null && (
+                <div className="mt-3">
+                  <MetroSettings on={metro} sub={sub} sound={settings.metroSound} onChange={setMetro} />
+                  <p className="text-xs text-slate-500 text-center">Zählt nicht im Lernstand.</p>
+                </div>
               )}
-              <p className="text-xs text-slate-500 text-center mt-3">Zählt nicht im Lernstand.</p>
             </>
           }
         />
@@ -378,11 +385,19 @@ function TempoResult({ result, sub, bestBpm, onStart, onClose }) {
   );
 }
 
-function MetroSettings({ on, bpm, sub, sound, onChange }) {
-  const step = (d) => onChange({ metroBpm: bpm + d });
-  const btn = 'w-14 h-12 rounded-2xl bg-slate-900 border-2 border-slate-800 flex items-center justify-center disabled:opacity-40';
+function TempoButton({ label, icon: Icon, onClick, disabled }) {
   return (
-    <Card className="p-3 mt-3">
+    <button onClick={onClick} disabled={disabled} aria-label={label} className="w-14 h-14 flex-shrink-0 rounded-2xl bg-slate-950 border-2 border-slate-800 flex items-center justify-center disabled:opacity-40">
+      <Icon className="w-6 h-6" />
+    </button>
+  );
+}
+
+/** Selten gebraucht, deshalb zugeklappt; das Tempo steht direkt über „Start“. */
+function MetroSettings({ on, sub, sound, onChange }) {
+  const unit = SUBDIVISIONS.find((x) => x.value === sub)?.label;
+  return (
+    <Collapsible title="Einstellungen" summary={on ? `Metronom · ${unit} · Klick ${sound ? 'an' : 'aus'}` : 'Frei, auf Zeit'} icon={Settings2}>
       <Segmented
         options={[{ value: false, label: 'Frei, auf Zeit' }, { value: true, label: 'Metronom' }]}
         value={on}
@@ -390,20 +405,12 @@ function MetroSettings({ on, bpm, sub, sound, onChange }) {
       />
       {on && (
         <>
-          <div className="flex items-center justify-between gap-2 my-3">
-            <button className={btn} onClick={() => step(-5)} disabled={clampBpm(bpm - 5, sub) === bpm} aria-label="5 BPM langsamer"><Minus className="w-5 h-5" /></button>
-            <span className="text-2xl font-black tabular">{bpm} BPM</span>
-            <button className={btn} onClick={() => step(5)} disabled={clampBpm(bpm + 5, sub) === bpm} aria-label="5 BPM schneller"><Plus className="w-5 h-5" /></button>
-            <button className={btn} onClick={() => onChange({ metroSound: !sound })} aria-label={sound ? 'Klick ausschalten' : 'Klick einschalten'}>
-              {sound ? <Volume2 className="w-5 h-5" /> : <VolumeX className="w-5 h-5 text-slate-500" />}
-            </button>
-          </div>
+          <p className="text-xs text-slate-400 mt-4 mb-2">Notenwert: so viele Töne spielst du pro Schlag (bis {maxBpm(sub)} BPM).</p>
           <Segmented options={SUBDIVISIONS} value={sub} onChange={(v) => onChange({ metroSub: v })} />
-          <p className="text-xs text-slate-500 mt-2">
-            {bpm >= maxBpm(sub) ? `Schneller als ${maxBpm(sub)} BPM kann das Mikrofon hier nicht zuverlässig mithören.` : 'Notenwert: so viele Töne spielst du pro Schlag.'}
-          </p>
+          <p className="text-xs text-slate-400 mt-4 mb-2">Klick</p>
+          <Segmented options={[{ value: true, label: 'Hörbar' }, { value: false, label: 'Nur Anzeige' }]} value={sound} onChange={(v) => onChange({ metroSound: v })} />
         </>
       )}
-    </Card>
+    </Collapsible>
   );
 }

@@ -7,7 +7,7 @@ import { pcName } from '../lib/notes.js';
 import { getTuning } from '../lib/tunings.js';
 import { getScale, keyName } from '../lib/scales.js';
 import { SUBDIVISIONS, clampBpm, stepMs } from '../lib/metronome.js';
-import { LICKS, LICK_GROUPS, LEVELS, getLick, buildLick, lickRange, lickRoots, lickKey, lickBest, lickLabel, lickQueue, loopSlots } from '../lib/licks.js';
+import { LICKS, LICK_GROUPS, LEVELS, getLick, buildLick, lickRange, lickRoots, lickKey, lickBest, lickLabel, lickQueue, loopSlots, lickBase, lickVariants, sweepStrings, rememberLick } from '../lib/licks.js';
 import { startMic, stopMic } from '../audio/mic.js';
 import { playAlone, stopPlayback } from '../audio/player.js';
 import { Card, Header, KeepMic, Segmented, SelectField, Split, namesOf } from '../ui/common.jsx';
@@ -22,7 +22,7 @@ function prepare(lick, settings) {
   const tuning = getTuning(settings.tuningId, settings.stringCount);
   const scale = getScale(lick.scaleId);
   const roots = lickRoots(lick);
-  const chosen = settings.lickRoots?.[lick.id];
+  const chosen = settings.lickRoots?.[lickBase(lick)] ?? settings.lickRoots?.[lick.id];
   const built = buildLick(lick, tuning.strings, roots.includes(chosen) ? chosen : lick.root);
   const prefer = settings.accidentals === 'sharp' ? 'sharp' : 'flat';
   const named = lick.chord ? { ...scale, id: 'chord', short: lick.chord } : scale;
@@ -43,6 +43,13 @@ export function LicksView({ settings, update, progress, setProgress, onBack }) {
     setRun(false);
     window.scrollTo(0, 0);
   };
+  const practise = (id) => {
+    stopPlayback(); // gibt die Tonausgabe fürs Mikrofon frei
+    if (settings.micExplained) startMic();
+    setOpenId(id);
+    setRun(true);
+    window.scrollTo(0, 0);
+  };
   const startQueue = () => {
     if (settings.micExplained) startMic();
     setQueue(lickQueue(settings.lickPicks, settings.lickMixed));
@@ -50,20 +57,15 @@ export function LicksView({ settings, update, progress, setProgress, onBack }) {
   };
 
   if (queue) return <LickQueue ids={queue} {...data} onDone={() => setQueue(null)} />;
-  if (!lick) return <LickList settings={settings} update={update} progress={progress} onOpen={go} onStart={startQueue} picking={picking} setPicking={setPicking} onBack={onBack} />;
+  if (!lick) return <LickList settings={settings} update={update} progress={progress} onOpen={go} onResume={practise} onStart={startQueue} picking={picking} setPicking={setPicking} onBack={onBack} />;
   if (run) return <LickRun lick={lick} {...data} heading="Lick üben" onBack={() => setRun(false)} />;
 
-  const start = () => {
-    stopPlayback(); // gibt die Tonausgabe fürs Mikrofon frei
-    if (settings.micExplained) startMic();
-    setRun(true);
-    window.scrollTo(0, 0);
-  };
-  return <LickDetail key={lick.id} lick={lick} {...data} onStart={start} onBack={() => go(null)} />;
+  return <LickDetail key={lick.id} lick={lick} {...data} onVariant={setOpenId} onStart={() => practise(lick.id)} onBack={() => go(null)} />;
 }
 
 /** Lick ansehen, anhören (ohne Mikrofon) und Tonart wählen. */
-function LickDetail({ lick, settings, update, progress, onStart, onBack }) {
+function LickDetail({ lick, settings, update, progress, onVariant, onStart, onBack }) {
+  const variants = lickVariants(lick);
   const { strings, names, scale, roots, built, title } = prepare(lick, settings);
   const best = lickBest(progress, lick);
   const [bpm, setBpm] = useState(best ?? START_BPM);
@@ -106,10 +108,15 @@ function LickDetail({ lick, settings, update, progress, onStart, onBack }) {
 
   return (
     <div>
-      <Header title={lick.title} onBack={onBack} />
+      <Header title={variants[0].title} onBack={onBack} />
       <p className="text-slate-400 text-sm -mt-3 mb-3">
         {title} · {LEVELS[lick.level]}
       </p>
+      {variants.length > 1 && (
+        <div className="mb-3">
+          <Segmented options={variants.map((v) => ({ value: v.id, label: v.pos ?? 'Grundform' }))} value={lick.id} onChange={onVariant} />
+        </div>
+      )}
       <Split
         left={
           <Card className="p-3 mb-3">
@@ -163,7 +170,15 @@ function LickDetail({ lick, settings, update, progress, onStart, onBack }) {
                 </button>
               </div>
             </Card>
-            <p className="text-slate-300 mb-3">{lick.tip}</p>
+            <button
+              onClick={onStart}
+              className="w-full py-4 rounded-3xl bg-indigo-600 border-2 border-indigo-400 text-white font-black text-2xl flex items-center justify-center gap-3 active:scale-95 transition-transform"
+            >
+              <Play className="w-7 h-7" fill="currentColor" /> Üben
+            </button>
+            <p className="text-sm text-slate-400 text-center mt-2 mb-3">
+              {SUBDIVISIONS.find((x) => x.value === lick.per).label} · {best != null ? `sauber bis ${best} BPM` : `Start mit ${START_BPM} BPM`}
+            </p>
             {lick.low ? (
               <p className="text-sm text-slate-400 mb-3">Liegt auf der tiefsten Saite deiner Stimmung und klingt in Drop-Stimmungen entsprechend tiefer.</p>
             ) : (
@@ -173,7 +188,7 @@ function LickDetail({ lick, settings, update, progress, onStart, onBack }) {
                 value={built.rootPc}
                 onChange={(v) => {
                   stop();
-                  update({ lickRoots: { ...settings.lickRoots, [lick.id]: Number(v) } });
+                  update({ lickRoots: { ...settings.lickRoots, [lickBase(lick)]: Number(v) } });
                 }}
               >
                 {roots.map((p) => (
@@ -183,15 +198,7 @@ function LickDetail({ lick, settings, update, progress, onStart, onBack }) {
                 ))}
               </SelectField>
             )}
-            <button
-              onClick={onStart}
-              className="w-full py-5 rounded-3xl bg-indigo-600 border-2 border-indigo-400 text-white font-black text-2xl flex items-center justify-center gap-3 active:scale-95 transition-transform"
-            >
-              <Play className="w-7 h-7" fill="currentColor" /> Üben
-            </button>
-            <p className="text-sm text-slate-400 text-center mt-3">
-              {SUBDIVISIONS.find((x) => x.value === lick.per).label} · {best != null ? `sauber bis ${best} BPM` : `Start mit ${START_BPM} BPM`}
-            </p>
+            <p className="text-slate-300 mb-3">{lick.tip}</p>
           </>
         }
       />
@@ -203,6 +210,7 @@ function LickDetail({ lick, settings, update, progress, onStart, onBack }) {
 function LickRun({ lick, settings, update, progress, setProgress, heading, onBack, footer }) {
   const [metro, setMetro] = useState(() => ({ metroOn: true, metroBpm: lickBest(progress, lick) ?? START_BPM, metroSub: lick.per }));
   const { tuning, strings, names, scale, built, title } = prepare(lick, settings);
+  useEffect(() => update({ lickRecent: rememberLick(settings.lickRecent, lick.id) }), []);
   return (
     <PatternRun
       settings={{ ...settings, ...metro }}
@@ -267,13 +275,32 @@ function LickQueue({ ids, onDone, ...data }) {
   );
 }
 
-function LickList({ settings, update, progress, onOpen, onStart, picking, setPicking, onBack }) {
+const SWEEP_STRINGS = [3, 5, 6];
+const ROW = 'w-full flex items-center gap-3 px-4 py-3.5 text-left active:bg-slate-800/60 transition-colors';
+
+function Best({ bpm }) {
+  if (bpm == null) return null;
+  return (
+    <span className="flex items-center gap-1 text-sm font-bold tabular text-slate-300">
+      <Trophy className="w-3.5 h-3.5 text-indigo-400" /> {bpm}
+    </span>
+  );
+}
+
+/** Abschnitt ohne die Saitenzahl, die schon im Filter steht. */
+const subTitle = (sub) => sub.replace(/^\d Saiten( · )?/, '') || 'Formen';
+
+function LickList({ settings, update, progress, onOpen, onResume, onStart, picking, setPicking, onBack }) {
   const group = LICK_GROUPS.some((g) => g.id === settings.lickGroup) ? settings.lickGroup : LICK_GROUPS[0].id;
-  const items = LICKS.filter((l) => l.group === group);
+  const count = SWEEP_STRINGS.includes(settings.lickStrings) ? settings.lickStrings : SWEEP_STRINGS[0];
+  const items = LICKS.filter((l) => l.group === group && (group !== 'sweep' || sweepStrings(l) === count));
   const subs = [...new Set(items.map((l) => l.sub))];
+  const recent = settings.lickRecent.map(getLick).filter(Boolean);
   const picks = lickQueue(settings.lickPicks);
   const setPicks = (ids) => update({ lickPicks: ids });
   const toggle = (id) => setPicks(picks.includes(id) ? picks.filter((x) => x !== id) : [...picks, id]);
+  // Mehrere Lagen: die zuletzt geübte öffnen, sonst die Grundform
+  const open = (l) => onOpen(recent.find((x) => lickBase(x) === l.id)?.id ?? l.id);
   return (
     <div>
       <Header
@@ -289,57 +316,84 @@ function LickList({ settings, update, progress, onOpen, onStart, picking, setPic
           </button>
         }
       />
+      {!picking && recent.length > 0 && (
+        <section className="mb-4">
+          <h2 className="text-xs uppercase tracking-widest text-slate-400 font-bold mb-2 ml-1">Weiterüben</h2>
+          <div className="rounded-3xl border-2 border-slate-800 bg-slate-900 overflow-hidden divide-y divide-slate-800">
+            {recent.map((l) => (
+              <button key={l.id} onClick={() => onResume(l.id)} className="w-full flex items-center gap-3 px-4 py-3 text-left active:bg-slate-800/60 transition-colors">
+                <Play className="w-4 h-4 flex-shrink-0 text-indigo-400" fill="currentColor" />
+                <span className="flex-1 min-w-0 truncate font-bold">{l.title}</span>
+                <Best bpm={lickBest(progress, l)} />
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
       <Segmented options={LICK_GROUPS.map((g) => ({ value: g.id, label: g.label }))} value={group} onChange={(v) => update({ lickGroup: v })} />
+      {group === 'sweep' && (
+        <div className="flex gap-1 mt-2 p-1 rounded-2xl bg-slate-900">
+          {SWEEP_STRINGS.map((n) => (
+            <button
+              key={n}
+              onClick={() => update({ lickStrings: n })}
+              aria-pressed={n === count}
+              className={`flex-1 py-2.5 rounded-xl font-bold text-sm transition-colors ${n === count ? 'bg-slate-700 text-slate-100' : 'text-slate-400'}`}
+            >
+              {n} Saiten
+            </button>
+          ))}
+        </div>
+      )}
       {picking && <p className="text-sm text-slate-400 mt-3">Kreuze an, was du üben willst. Die Licks kommen dann nacheinander dran.</p>}
-      <div className="mt-4 landscape:columns-2 landscape:gap-3">
+      <div className={`mt-4 ${subs.length > 1 ? 'landscape:columns-2 landscape:gap-3' : ''}`}>
         {subs.map((sub) => {
           const inSub = items.filter((l) => l.sub === sub);
-          const all = inSub.every((l) => picks.includes(l.id));
           const subIds = inSub.map((l) => l.id);
+          const all = subIds.every((id) => picks.includes(id));
           return (
             <section key={sub} className="mb-4 break-inside-avoid">
-              <div className="flex items-end justify-between mb-2 mx-1">
-                <h2 className="text-xs uppercase tracking-widest text-slate-400 font-bold">{sub}</h2>
-                {picking && (
-                  <button
-                    onClick={() => setPicks(all ? picks.filter((id) => !subIds.includes(id)) : [...new Set([...picks, ...subIds])])}
-                    aria-label={`${sub}: ${all ? 'keine' : 'alle'} auswählen`}
-                    className="text-sm font-bold text-indigo-300 pl-6 py-1 -my-1"
-                  >
-                    {all ? 'Keine' : 'Alle'}
-                  </button>
-                )}
-              </div>
-              <div className="rounded-3xl border-2 border-slate-800 bg-slate-900 overflow-hidden divide-y divide-slate-800">
-                {inSub.map((l) => {
-                  const best = lickBest(progress, l);
-                  const on = picks.includes(l.id);
-                  return (
+              {(picking || subs.length > 1) && (
+                <div className="flex items-end justify-between mb-2 mx-1">
+                  <h2 className="text-xs uppercase tracking-widest text-slate-400 font-bold">{subTitle(sub)}</h2>
+                  {picking && (
                     <button
-                      key={l.id}
-                      onClick={() => (picking ? toggle(l.id) : onOpen(l.id))}
-                      role={picking ? 'checkbox' : undefined}
-                      aria-checked={picking ? on : undefined}
-                      className="w-full flex items-center gap-3 px-4 py-3.5 text-left active:bg-slate-800/60 transition-colors"
+                      onClick={() => setPicks(all ? picks.filter((id) => !subIds.includes(id)) : [...new Set([...picks, ...subIds])])}
+                      aria-label={`${sub}: ${all ? 'keine' : 'alle'} auswählen`}
+                      className="text-sm font-bold text-indigo-300 pl-6 py-1 -my-1"
                     >
-                      {picking && (
-                        <span className={`w-6 h-6 flex-shrink-0 rounded-lg border-2 flex items-center justify-center ${on ? 'bg-indigo-600 border-indigo-400 text-white' : 'border-slate-600'}`}>
-                          {on && <Check className="w-4 h-4" strokeWidth={3} />}
-                        </span>
-                      )}
-                      <span className="flex-1 min-w-0">
-                        <span className="block font-black">{l.title}</span>
-                        <span className="block text-sm text-slate-400">{LEVELS[l.level]}</span>
-                      </span>
-                      {best != null && (
-                        <span className="flex items-center gap-1 text-sm font-bold tabular text-slate-300">
-                          <Trophy className="w-3.5 h-3.5 text-indigo-400" /> {best}
-                        </span>
-                      )}
-                      {!picking && <ChevronRight className="w-5 h-5 text-slate-500 flex-shrink-0" />}
+                      {all ? 'Keine' : 'Alle'}
                     </button>
-                  );
-                })}
+                  )}
+                </div>
+              )}
+              <div className="rounded-3xl border-2 border-slate-800 bg-slate-900 overflow-hidden divide-y divide-slate-800">
+                {picking
+                  ? inSub.map((l) => {
+                      const on = picks.includes(l.id);
+                      return (
+                        <button key={l.id} onClick={() => toggle(l.id)} role="checkbox" aria-checked={on} className={ROW}>
+                          <span className={`w-6 h-6 flex-shrink-0 rounded-lg border-2 flex items-center justify-center ${on ? 'bg-indigo-600 border-indigo-400 text-white' : 'border-slate-600'}`}>
+                            {on && <Check className="w-4 h-4" strokeWidth={3} />}
+                          </span>
+                          <RowText title={l.title} text={LEVELS[l.level]} />
+                          <Best bpm={lickBest(progress, l)} />
+                        </button>
+                      );
+                    })
+                  : inSub
+                      .filter((l) => !l.of)
+                      .map((l) => {
+                        const variants = lickVariants(l);
+                        const bests = variants.map((v) => lickBest(progress, v)).filter((x) => x != null);
+                        return (
+                          <button key={l.id} onClick={() => open(l)} className={ROW}>
+                            <RowText title={l.title.replace(/, \d Saiten(?=$| )/, '')} text={levelText(variants)} />
+                            <Best bpm={bests.length ? Math.max(...bests) : null} />
+                            <ChevronRight className="w-5 h-5 text-slate-500 flex-shrink-0" />
+                          </button>
+                        );
+                      })}
               </div>
             </section>
           );
@@ -367,4 +421,22 @@ function LickList({ settings, update, progress, onOpen, onStart, picking, setPic
       )}
     </div>
   );
+}
+
+function RowText({ title, text }) {
+  return (
+    <span className="flex-1 min-w-0">
+      <span className="block font-black">{title}</span>
+      <span className="block text-sm text-slate-400">{text}</span>
+    </span>
+  );
+}
+
+/** „mittel“ oder bei mehreren Lagen „leicht bis mittel · 3 Lagen“ */
+function levelText(variants) {
+  const levels = variants.map((v) => v.level);
+  const lo = Math.min(...levels);
+  const hi = Math.max(...levels);
+  const text = lo === hi ? LEVELS[lo] : `${LEVELS[lo]} bis ${LEVELS[hi]}`;
+  return variants.length > 1 ? `${text} · ${variants.length} Lagen` : text;
 }

@@ -7,6 +7,7 @@
 // Riffs (`low`) liegen auf der tiefsten Saite der aktiven Stimmung und sind nicht verschiebbar:
 // Sie leben von der Leersaite.
 //
+// Lagen derselben Form: `of` = id der Grundform, `pos` = Name der Lage. In der Liste ein Eintrag.
 // Akkordfarben: `chord` = Akkordname statt Tonleiter in der Überschrift, `labels` = abweichende
 // Stufennamen je Halbtonabstand (z. B. ♯5 statt ♭6).
 //
@@ -53,19 +54,19 @@ export const LICKS = [
   { id: 'sw3-prog', group: 'sweep', sub: '3 Saiten', level: 2, title: 'Neoklassische Akkordfolge', scaleId: 'minor', root: 9, per: 3,
     tab: '3/14 2/13 1/12 1/17 1/12 2/13 3/14 2/15 1/13 1/17 1/13 2/15 3/12 2/12 1/10 1/15 1/10 2/12 3/12 2/13 1/12 1/15 1/12 2/13 3/14',
     tip: 'Vier Dreiklänge: Mollgrundakkord, Subdominante, dann ♭VII und ♭III in Dur.' },
-  { id: 'sw3-min-i1', group: 'sweep', sub: '3 Saiten · Umkehrungen', level: 2, title: 'Moll, 3 Saiten ab der Terz', scaleId: 'minor', root: 9, per: 3,
+  { id: 'sw3-min-i1', of: 'sw3-min', pos: 'ab der Terz', group: 'sweep', sub: '3 Saiten', level: 2, title: 'Moll, 3 Saiten ab der Terz', scaleId: 'minor', root: 9, per: 3,
     tab: times('3/17 2/17 1/17 1/20 1/17 2/17', 3, '3/17'),
     tip: 'Alle drei Saiten im selben Bund: ein Finger rollt ab, der kleine Finger greift oben.' },
-  { id: 'sw3-min-i2', group: 'sweep', sub: '3 Saiten · Umkehrungen', level: 1, title: 'Moll, 3 Saiten ab der Quinte', scaleId: 'minor', root: 9, per: 3,
+  { id: 'sw3-min-i2', of: 'sw3-min', pos: 'ab der Quinte', group: 'sweep', sub: '3 Saiten', level: 1, title: 'Moll, 3 Saiten ab der Quinte', scaleId: 'minor', root: 9, per: 3,
     tab: times('3/9 2/10 1/8 1/12 1/8 2/10', 3, '3/9'),
     tip: 'Jeder Ton hat seinen eigenen Finger, kein Abrollen nötig.' },
-  { id: 'sw3-maj-i1', group: 'sweep', sub: '3 Saiten · Umkehrungen', level: 2, title: 'Dur, 3 Saiten ab der Terz', scaleId: 'major', root: 9, per: 3,
+  { id: 'sw3-maj-i1', of: 'sw3-maj', pos: 'ab der Terz', group: 'sweep', sub: '3 Saiten', level: 2, title: 'Dur, 3 Saiten ab der Terz', scaleId: 'major', root: 9, per: 3,
     tab: times('3/18 2/17 1/17 1/21 1/17 2/17', 3, '3/18'),
     tip: 'H- und hohe E-Saite im selben Bund abrollen, oben weit strecken.' },
-  { id: 'sw3-maj-i2', group: 'sweep', sub: '3 Saiten · Umkehrungen', level: 1, title: 'Dur, 3 Saiten ab der Quinte', scaleId: 'major', root: 9, per: 3,
+  { id: 'sw3-maj-i2', of: 'sw3-maj', pos: 'ab der Quinte', group: 'sweep', sub: '3 Saiten', level: 1, title: 'Dur, 3 Saiten ab der Quinte', scaleId: 'major', root: 9, per: 3,
     tab: times('3/9 2/10 1/9 1/12 1/9 2/10', 3, '3/9'),
     tip: 'Kompakte Form, gut für schnelle Akkordwechsel.' },
-  { id: 'sw3-neck', group: 'sweep', sub: '3 Saiten · Umkehrungen', level: 3, title: 'Moll durch alle drei Lagen', scaleId: 'minor', root: 9, per: 4,
+  { id: 'sw3-neck', group: 'sweep', sub: '3 Saiten', level: 3, title: 'Moll durch alle drei Lagen', scaleId: 'minor', root: 9, per: 4,
     tab: '3/9 2/10 1/8 1/12 1/17 1/12 2/13 3/14 3/17 2/17 1/17 1/20 1/17 2/17 3/17 3/14 2/13 1/12 1/17 1/12 1/8 2/10 3/9 2/10',
     tip: 'Ab der Quinte hoch, Grundform runter, ab der Terz hoch und zurück. Die Lagenwechsel auf der hohen E- und der G-Saite rutschen.' },
   { id: 'sw3-aug', group: 'sweep', sub: '3 Saiten · Akkordfarben', level: 2, title: 'Übermäßig', scaleId: 'phrygian-dom', root: 9, per: 3, chord: 'übermäßig', labels: { 8: '♯5' },
@@ -95,16 +96,16 @@ export const LICKS = [
   { id: 'sw5-maj', group: 'sweep', sub: '5 Saiten', level: 2, title: 'Dur, 5 Saiten', scaleId: 'major', root: 9, per: 4,
     tab: upDown('5/12 5/16 4/14 3/14 2/14 1/12 1/17'),
     tip: 'Drei Saiten im 14. Bund: mit einem Finger abrollen oder 2-3-4 setzen.' },
-  { id: 'sw5-min-i1', group: 'sweep', sub: '5 Saiten', level: 3, title: 'Moll, 1. Umkehrung (ab der Terz)', scaleId: 'minor', root: 9, per: 4,
+  { id: 'sw5-min-i1', of: 'sw5-min', pos: 'ab der Terz', group: 'sweep', sub: '5 Saiten', level: 3, title: 'Moll, 5 Saiten ab der Terz', scaleId: 'minor', root: 9, per: 4,
     tab: upDown('5/15 5/19 4/19 3/17 2/17 1/17 1/20'),
     tip: 'Schließt oben an die Grundform an. G-, H- und hohe E-Saite im selben Bund abrollen.' },
-  { id: 'sw5-min-i2', group: 'sweep', sub: '5 Saiten', level: 3, title: 'Moll, 2. Umkehrung (ab der Quinte)', scaleId: 'minor', root: 9, per: 4,
+  { id: 'sw5-min-i2', of: 'sw5-min', pos: 'ab der Quinte', group: 'sweep', sub: '5 Saiten', level: 3, title: 'Moll, 5 Saiten ab der Quinte', scaleId: 'minor', root: 9, per: 4,
     tab: upDown('5/7 5/12 4/10 3/9 2/10 1/8 1/12'),
     tip: 'Liegt unter der Grundform. Weite Spreizung auf der A-Saite, dafür kein Abrollen nötig.' },
-  { id: 'sw5-maj-i1', group: 'sweep', sub: '5 Saiten', level: 3, title: 'Dur, 1. Umkehrung (ab der Terz)', scaleId: 'major', root: 9, per: 4,
+  { id: 'sw5-maj-i1', of: 'sw5-maj', pos: 'ab der Terz', group: 'sweep', sub: '5 Saiten', level: 3, title: 'Dur, 5 Saiten ab der Terz', scaleId: 'major', root: 9, per: 4,
     tab: upDown('5/16 5/19 4/19 3/18 2/17 1/17 1/21'),
     tip: 'Auf A- und D-Saite derselbe Bund, ebenso auf H- und hoher E-Saite: zweimal abrollen.' },
-  { id: 'sw5-maj-i2', group: 'sweep', sub: '5 Saiten', level: 3, title: 'Dur, 2. Umkehrung (ab der Quinte)', scaleId: 'major', root: 9, per: 4,
+  { id: 'sw5-maj-i2', of: 'sw5-maj', pos: 'ab der Quinte', group: 'sweep', sub: '5 Saiten', level: 3, title: 'Dur, 5 Saiten ab der Quinte', scaleId: 'major', root: 9, per: 4,
     tab: upDown('5/7 5/12 4/11 3/9 2/10 1/9 1/12'),
     tip: 'Jeder Ton hat seinen eigenen Finger, gut zum Einstieg in die Umkehrungen.' },
   { id: 'sw5-neck', group: 'sweep', sub: '5 Saiten', level: 3, title: 'Moll über den ganzen Hals', scaleId: 'minor', root: 9, per: 4,
@@ -172,6 +173,24 @@ export const LICKS = [
 
 export function getLick(id) {
   return LICKS.find((l) => l.id === id) || null;
+}
+
+/** Gemeinsamer Schlüssel aller Lagen einer Form (id der Grundform). */
+export const lickBase = (lick) => lick.of ?? lick.id;
+
+/** Alle Lagen einer Form, Grundform zuerst; ohne Lagen nur das Lick selbst. */
+export function lickVariants(lick) {
+  const base = lickBase(lick);
+  return LICKS.filter((l) => lickBase(l) === base);
+}
+
+/** Saitenzahl eines Sweeps (Filter in der Liste), sonst null. */
+export const sweepStrings = (lick) => (lick.group === 'sweep' ? Number(lick.sub[0]) : null);
+
+/** Zuletzt geübte Licks, neuestes zuerst, je Form nur einmal. */
+export function rememberLick(recent, id, max = 3) {
+  const base = lickBase(getLick(id));
+  return [id, ...recent.filter((x) => getLick(x) && lickBase(getLick(x)) !== base)].slice(0, max);
 }
 
 const mod12 = (x) => ((x % 12) + 12) % 12;
